@@ -14,23 +14,30 @@ try {
     & $tools.CTest --preset $preset --no-tests=error
     if ($LASTEXITCODE -ne 0) { throw "Core smoke failed (exit $LASTEXITCODE)." }
 
+    & $tools.Dotnet test .\WinTkaa.sln --configuration $Configuration --no-build --no-restore
+    if ($LASTEXITCODE -ne 0) { throw "Managed contract tests failed (exit $LASTEXITCODE)." }
+
     if (-not (Test-Path -LiteralPath $studio -PathType Leaf)) {
         throw "Studio build is missing. Run tools/build.ps1 for $Configuration first."
     }
     $start = [Diagnostics.ProcessStartInfo]::new($studio, '--smoke-test')
     $start.UseShellExecute = $false
     $start.CreateNoWindow = $true
+    $start.RedirectStandardError = $true
     $process = [Diagnostics.Process]::Start($start)
+    $diagnostics = $process.StandardError.ReadToEndAsync()
     try {
-        if (-not $process.WaitForExit(20000)) {
+        if (-not $process.WaitForExit(45000)) {
             if (-not $process.HasExited) {
                 $process.Kill()
                 [void]$process.WaitForExit(5000)
             }
-            throw 'Studio smoke timed out after 20 seconds.'
+            throw 'Studio smoke timed out after 45 seconds.'
         }
+        $log = $diagnostics.GetAwaiter().GetResult()
+        if ($log) { Write-Host $log.TrimEnd() }
         if ($process.ExitCode -ne 0) { throw "Studio smoke failed (exit $($process.ExitCode))." }
-        Write-Host 'PASS Studio WPF startup'
+        Write-Host 'PASS Studio WPF startup and Core pipe exchange'
     }
     finally { $process.Dispose() }
 

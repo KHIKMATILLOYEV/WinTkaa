@@ -18,5 +18,9 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "Locked Studio restore failed (exit $LASTEXITCODE)." }
     & $tools.Dotnet build .\WinTkaa.sln --configuration $Configuration --no-restore
     if ($LASTEXITCODE -ne 0) { throw "Studio build failed (exit $LASTEXITCODE)." }
+
+    $core = Join-Path $root "out\native\windows-x64\src\core\$Configuration\WinTkaa.Core.exe"
+    $studioOutput = Join-Path $root "src\studio\bin\$Configuration\net10.0-windows\win-x64"
+    Copy-Item -LiteralPath $core -Destination $studioOutput
 }
 finally { Pop-Location }

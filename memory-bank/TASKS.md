@@ -3,6 +3,7 @@
 | Модуль | Статус | Что осталось |
 | --- | --- | --- |
 | M01 | Завершён | Точная сборка и замер CPU записаны. Пользователь подтвердил штатное поведение на обоих экранах. |
-| M02 | Проверки пройдены | [PR №3](https://github.com/KHIKMATILLOYEV/WinTkaa/pull/3) направлен в `develop`. [Debug и Release](https://github.com/KHIKMATILLOYEV/WinTkaa/actions/runs/47174231013) прошли Windows CI. |
-| M03 | Следующий | Начинать после слияния PR M02 в `develop`. |
-| M04–M50 | Очередь | Выполнение по [закреплённому порядку и зависимостям](../docs/backlog.md). |
+| M02 | Завершён | [PR №3](https://github.com/KHIKMATILLOYEV/WinTkaa/pull/3) влит в `develop`. [Debug и Release](https://github.com/KHIKMATILLOYEV/WinTkaa/actions/runs/47174231013) прошли Windows CI. |
+| M03 | Проверки пройдены | [PR №5](https://github.com/KHIKMATILLOYEV/WinTkaa/pull/5) в `develop`. [Windows Debug и Release](https://github.com/KHIKMATILLOYEV/WinTkaa/actions/runs/47179790546) прошли. |
+| M04 | Следующий | После слияния M03. Обнаружение реальных панелей только на чтение. |
+| M05–M50 | Очередь | Выполнение по [закреплённому порядку и зависимостям](../docs/backlog.md). |

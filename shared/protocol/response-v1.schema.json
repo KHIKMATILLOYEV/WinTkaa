@@ -1,0 +1,183 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "WinTkaa Core response v1",
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "protocolVersion",
+        "requestId",
+        "result",
+        "errorCode"
+      ],
+      "properties": {
+        "protocolVersion": {
+          "const": 1
+        },
+        "requestId": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "result": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "mode",
+                "phase"
+              ],
+              "properties": {
+                "mode": {
+                  "const": "mock"
+                },
+                "phase": {
+                  "enum": [
+                    "starting",
+                    "ready",
+                    "stopped"
+                  ]
+                }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "capabilities"
+              ],
+              "properties": {
+                "capabilities": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "operation",
+                      "availability"
+                    ],
+                    "properties": {
+                      "operation": {
+                        "enum": [
+                          "GetStatus",
+                          "GetCapabilities",
+                          "ListMonitors",
+                          "GetSettings",
+                          "PreviewPlan",
+                          "ApplyTrial",
+                          "ConfirmTrial",
+                          "CancelTrial",
+                          "ApplySafe",
+                          "Undo",
+                          "Redo",
+                          "Reset",
+                          "SetRules",
+                          "ExportDiagnostics"
+                        ]
+                      },
+                      "availability": {
+                        "enum": [
+                          "mock",
+                          "unavailable"
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "monitors"
+              ],
+              "properties": {
+                "monitors": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "id",
+                      "label",
+                      "primary",
+                      "width",
+                      "height"
+                    ],
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 128
+                      },
+                      "label": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 128
+                      },
+                      "primary": {
+                        "type": "boolean"
+                      },
+                      "width": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "height": {
+                        "type": "integer",
+                        "minimum": 1
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "errorCode": {
+          "type": "null"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "protocolVersion",
+        "requestId",
+        "result",
+        "errorCode"
+      ],
+      "properties": {
+        "protocolVersion": {
+          "const": 1
+        },
+        "requestId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "result": {
+          "type": "null"
+        },
+        "errorCode": {
+          "enum": [
+            "InvalidJson",
+            "InvalidRequest",
+            "UnsupportedVersion",
+            "InvalidPayload",
+            "UnknownOperation",
+            "UnsupportedOperation"
+          ]
+        }
+      }
+    }
+  ]
+}
