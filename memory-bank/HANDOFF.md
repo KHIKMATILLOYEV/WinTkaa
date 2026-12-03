@@ -1,7 +1,7 @@
 # Продолжение WinTkaa
 
-M01 и M02 закрыты. M03 прошёл локальные и Windows-проверки. [PR №5](https://github.com/KHIKMATILLOYEV/WinTkaa/pull/5) направлен в `develop`.
+M01–M03 закрыты. [PR M03](https://github.com/KHIKMATILLOYEV/WinTkaa/pull/5) влит в `develop`. [Прогон после слияния](https://github.com/KHIKMATILLOYEV/WinTkaa/actions/runs/47181456773) прошёл в Debug и Release.
 
-1. [Контракт v1](../docs/protocol.md) и [ADR-002](../docs/adr/ADR-002-native-managed-contract.md) определяют границы Core/Studio.
-2. [Отчёт M03](../docs/test-reports/M03.md) хранит проверки. В [Windows CI](https://github.com/KHIKMATILLOYEV/WinTkaa/actions/runs/47179790546) Debug и Release подтвердили запуск отдельных процессов и обмен по Named Pipe.
-3. Начинать M04 после слияния PR №5 из `origin/develop`. Перечитывать [архитектуру](../docs/architecture.md) и [очередь](../docs/backlog.md). Scope M04 — read-only обнаружение панелей и сопоставление с мониторами. Режим Studio с демонстрационными мониторами сохраняется.
+1. В M04 диагностические команды Core читают окна Explorer, сопоставляют их с логическими дисплеями и выводят пути целей DisplayConfig. [Архитектура](../docs/architecture.md) и [команды](../docs/development.md#диагностика-explorer-m04).
+2. Проверить статусы CI и вручную прогнать матрицу M04-W02/W03 на интерактивной Windows 11 по [отчёту M04](../docs/test-reports/M04.md). В Studio используется демонстрационный IPC v1 из M03.
+3. Перейти к M05 после закрытия критериев M04. Порядок модулей зафиксирован в [очереди](../docs/backlog.md).
