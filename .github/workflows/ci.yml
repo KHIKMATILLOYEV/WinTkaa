@@ -30,3 +30,17 @@ jobs:
         run: .\tools\build.ps1 -Configuration ${{ matrix.configuration }}
       - name: Run smoke checks
         run: .\tools\test.ps1 -Configuration ${{ matrix.configuration }}
+      - name: Prepare Core for Windows acceptance testing
+        if: matrix.configuration == 'Release'
+        run: |
+          $package = New-Item -ItemType Directory -Path .\out\windows-qa -Force
+          Copy-Item -LiteralPath .\out\native\windows-x64\src\core\Release\WinTkaa.Core.exe, .\LICENSE -Destination $package.FullName
+          Copy-Item -LiteralPath .\out\native\windows-x64\_deps\nlohmann_json-src\LICENSE.MIT -Destination (Join-Path $package.FullName 'LICENSE.nlohmann-json.txt')
+          "Source: $env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/tree/$env:GITHUB_SHA" | Set-Content -LiteralPath (Join-Path $package.FullName 'SOURCE.txt') -Encoding Ascii
+      - name: Upload Windows x64 Core for acceptance testing
+        if: matrix.configuration == 'Release'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: WinTkaa-Core-Windows-x64-QA
+          path: out/windows-qa/
+          if-no-files-found: error
