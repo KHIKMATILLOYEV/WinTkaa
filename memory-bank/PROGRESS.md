@@ -13,3 +13,5 @@
 Созданы локальные ветки `main` и `develop` с закрытым M01. Реализация M02 находится в `feat/M02-dev-environment`. Добавлены CMake/Core C++23, .NET 10/WPF Studio, скрипты проверки среды и сборки, лицензия и CI. Linux Debug/Release для Core, проверка вывода Core и обе кросс-сборки Studio прошли. Выполнение процесса Studio и MSVC на Windows ожидается. См. [отчёт M02](../docs/test-reports/M02.md).
 
 Репозиторий и PR M02 опубликованы. Первый прогон Windows CI остановился на несовпадении Visual Studio. Метка runner изменена с `windows-2025` на `windows-2022`, который использует Visual Studio 2022/v143. [PR M02](https://github.com/KHIKMATILLOYEV/WinTkaa/pull/3)
+
+На Windows Server 2022 прошли проверки Debug и Release. MSVC 19.44 и Windows SDK 10.0.26100.0 подтверждены в логах. Первый образ содержал другую версию VS, поиск установок на новом образе потребовал резервного пути. Код ожидаемого результата `git check-ignore` нормализован после всех утверждений. [Успешный итоговый прогон](https://github.com/KHIKMATILLOYEV/WinTkaa/actions/runs/47174231013)

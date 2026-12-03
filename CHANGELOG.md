@@ -15,3 +15,4 @@
 - Добавлены нативный Core C++23 и окно Studio .NET 10/WPF для проверки запуска.
 - Закреплены .NET SDK и Windows SDK. Настроены CMake, заблокированное восстановление NuGet и проверка инструментов без их установки.
 - Подготовлены GitHub Actions для двух конфигураций, шаблоны задач, правила игнорирования локальных данных и лицензия GPL-3.0-only.
+- На Windows Server 2022 подтверждены сборка и дымовые тесты Debug и Release. [Результаты GitHub Actions](https://github.com/KHIKMATILLOYEV/WinTkaa/actions/runs/47174231013)
