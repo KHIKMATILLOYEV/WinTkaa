@@ -32,30 +32,44 @@ else {
 }
 
 $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+if (-not (Test-Path -LiteralPath $vswhere -PathType Leaf)) {
+    $vswhere = (Get-Command vswhere.exe -CommandType Application -ErrorAction SilentlyContinue |
+        Select-Object -First 1).Source
+}
+
+$instances = @()
+if ($vswhere) {
+    $encoding = [Console]::OutputEncoding
+    try {
+        [Console]::OutputEncoding = [Text.Encoding]::UTF8
+        $vswhereJson = & $vswhere -products '*' -format json -utf8
+        if ($LASTEXITCODE -eq 0 -and $vswhereJson) {
+            $instances = @(ConvertFrom-Json -InputObject ($vswhereJson -join [Environment]::NewLine))
+        }
+    }
+    finally { [Console]::OutputEncoding = $encoding }
+}
+
 $visualStudio = $null
 $msvc = $null
-if (Test-Path -LiteralPath $vswhere -PathType Leaf) {
-    $vswhereArgs = @(
-        '-latest', '-products', '*', '-version', '[17.0,18.0)',
-        '-requires', 'Microsoft.VisualStudio.Component.VC.Tools.x86.x64',
-        '-property', 'installationPath'
-    )
-    $visualStudio = & $vswhere @vswhereArgs | Select-Object -First 1
-    if ($LASTEXITCODE -ne 0) { $visualStudio = $null }
-}
-if ($visualStudio) {
-    $versionFile = Join-Path $visualStudio 'VC\Auxiliary\Build\Microsoft.VCToolsVersion.default.txt'
-    if (Test-Path -LiteralPath $versionFile -PathType Leaf) {
-        $msvc = (Get-Content -LiteralPath $versionFile -Raw).Trim()
-    }
-    if (-not $msvc -or
-        -not (Test-Path -LiteralPath (Join-Path $visualStudio "VC\Tools\MSVC\$msvc\bin\Hostx64\x64\cl.exe") -PathType Leaf) -or
-        -not (Test-Path -LiteralPath (Join-Path $visualStudio 'MSBuild\Current\Bin\amd64\MSBuild.exe') -PathType Leaf)) {
-        $missing.Add('The Visual Studio 2022 v143 x64 compiler or MSBuild installation is incomplete.')
+foreach ($instance in ($instances | Where-Object installationVersion -Like '17.*' |
+        Sort-Object { [version]$_.installationVersion } -Descending)) {
+    $path = $instance.installationPath
+    $versionFile = Join-Path $path 'VC\Auxiliary\Build\Microsoft.VCToolsVersion.default.txt'
+    if (-not (Test-Path -LiteralPath $versionFile -PathType Leaf)) { continue }
+    $candidate = (Get-Content -LiteralPath $versionFile -Raw).Trim()
+    if (Test-Path -LiteralPath (Join-Path $path "VC\Tools\MSVC\$candidate\bin\Hostx64\x64\cl.exe") -PathType Leaf) {
+        if (Test-Path -LiteralPath (Join-Path $path 'MSBuild\Current\Bin\amd64\MSBuild.exe') -PathType Leaf) {
+            $visualStudio = $path
+            $msvc = $candidate
+            break
+        }
     }
 }
-else {
-    $missing.Add('Visual Studio 2022 or Build Tools 2022 with the MSVC v143 x64/x86 component is required.')
+if (-not $visualStudio) {
+    $found = ($instances | ForEach-Object installationVersion) -join ', '
+    if (-not $found) { $found = 'none' }
+    $missing.Add("Visual Studio 2022 or Build Tools 2022 with MSVC v143 x64 and MSBuild is required. Locator reported versions: $found.")
 }
 
 $kitsKey = 'HKLM:\SOFTWARE\Microsoft\Windows Kits\Installed Roots'
