@@ -1,9 +1,7 @@
 # Продолжение WinTkaa
 
-Открыть MASTER PLAN 1.0 и этот коммит ветки `feat/M01-audit-baseline`. Если из архива доступен Git bundle, восстановить рабочее дерево в новой папке командой `git clone -b feat/M01-audit-baseline WinTkaa-M01.git.bundle WinTkaa-Resume`. Отдельная копия оригинального мастер-плана лежит в `reference/WINTKAA_MASTER_PLAN.txt` внутри архива поставки.
+Проверки M02 пройдены. Исходники опубликованы в [WinTkaa](https://github.com/KHIKMATILLOYEV/WinTkaa). [PR №3](https://github.com/KHIKMATILLOYEV/WinTkaa/pull/3) направлен в `develop`.
 
-Текущее состояние — **M01 / Foundation / завершён**. Архив прежнего WPF-проекта и исторические варианты описаны в [аудите](../docs/research/prototype-audit.md). Этот пакет содержит исходники нового диагностического инструмента, документацию и историю коммита M01.
-
-1. `WinTkaa-Windows-Baseline.json` от пользователя получен и проверен. Windows 11 Pro 26H2 x64, build.UBR `26300.9974`, Explorer `10.0.26100.9974`. Исходный замер принят. Повторно запускать его для текущего отчёта не требуется. [Результаты M01](../docs/test-reports/M01.md)
-2. Ручной базовый тест получен. На обоих мониторах штатная панель вела себя обычно. Точные величины задержек и число повторов не сообщены.
-3. Начать M02 в порядке master plan, проверить целевой GitHub-репозиторий и отправить исходники. Публикация и дальнейшие модули пока ожидают.
+1. M01 закрыт по системному замеру и наблюдениям обоих мониторов. [Отчёт M01](../docs/test-reports/M01.md)
+2. M02 собран из чистого checkout. В GitHub Actions прошли Debug и Release для MSVC Core и WPF Studio. [Исходные данные сборки](../docs/test-reports/M02.md) · [Успешный прогон](https://github.com/KHIKMATILLOYEV/WinTkaa/actions/runs/47174231013)
+3. Для M03 обновить `develop` с GitHub после слияния PR №3. Начать с [мастер-плана](PROJECT.md), [очереди модулей](../docs/backlog.md) и [архитектуры](../docs/architecture.md). Рабочая основа — `origin/develop`.
