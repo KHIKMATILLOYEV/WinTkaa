@@ -80,3 +80,21 @@
 **Проверки и артефакты** — [отчёт M01](test-reports/M01.md), [ADR-001](adr/ADR-001-independent-core.md), [методика Windows QA](qa/windows-baseline.md).
 
 GitHub issue и PR ожидают существования доступного целевого репозитория.
+
+## Карточка M02 для GitHub
+
+
+
+**Цель** — воспроизводимая сборка Core и Studio из чистого checkout.
+
+
+
+**Зона** — `stage:1`, `area:core`, `area:ui`, `area:qa`.
+
+
+
+**Готовность** — сборка и smoke Debug/Release на Windows x64, проверка игнорирования локальных данных, закреплённые SDK и NuGet lock.
+
+
+
+**Проверки и артефакты** — [отчёт M02](test-reports/M02.md), [руководство по сборке](development.md).

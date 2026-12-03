@@ -1,0 +1,19 @@
+name: Ошибка
+description: Сообщение о воспроизводимой ошибке WinTkaa
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Версия или коммит WinTkaa и точная сборка Windows
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Шаги, ожидаемый результат и фактический результат
+    validations:
+      required: true
+  - type: textarea
+    id: mon
+    attributes:
+      label: Расположение мониторов, масштаб и частота
