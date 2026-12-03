@@ -42,7 +42,7 @@ if ($vswhere) {
     $encoding = [Console]::OutputEncoding
     try {
         [Console]::OutputEncoding = [Text.Encoding]::UTF8
-        $vswhereJson = & $vswhere -products '*' -format json -utf8
+        $vswhereJson = & $vswhere -all -products '*' -format json -utf8
         if ($LASTEXITCODE -eq 0 -and $vswhereJson) {
             $instances = @(ConvertFrom-Json -InputObject ($vswhereJson -join [Environment]::NewLine))
         }
@@ -50,11 +50,23 @@ if ($vswhere) {
     finally { [Console]::OutputEncoding = $encoding }
 }
 
+$standardRoots = @(
+    (Join-Path $env:ProgramFiles 'Microsoft Visual Studio\2022')
+    (Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\2022')
+)
+$paths = @(foreach ($instance in ($instances | Where-Object installationVersion -Like '17.*' |
+        Sort-Object { [version]$_.installationVersion } -Descending)) {
+    $instance.installationPath
+})
+$paths += @(foreach ($visualStudioRoot in $standardRoots) {
+    if (Test-Path -LiteralPath $visualStudioRoot -PathType Container) {
+        Get-ChildItem -LiteralPath $visualStudioRoot -Directory | ForEach-Object FullName
+    }
+})
+
 $visualStudio = $null
 $msvc = $null
-foreach ($instance in ($instances | Where-Object installationVersion -Like '17.*' |
-        Sort-Object { [version]$_.installationVersion } -Descending)) {
-    $path = $instance.installationPath
+foreach ($path in ($paths | Where-Object { $_ } | Select-Object -Unique)) {
     $versionFile = Join-Path $path 'VC\Auxiliary\Build\Microsoft.VCToolsVersion.default.txt'
     if (-not (Test-Path -LiteralPath $versionFile -PathType Leaf)) { continue }
     $candidate = (Get-Content -LiteralPath $versionFile -Raw).Trim()
@@ -69,7 +81,8 @@ foreach ($instance in ($instances | Where-Object installationVersion -Like '17.*
 if (-not $visualStudio) {
     $found = ($instances | ForEach-Object installationVersion) -join ', '
     if (-not $found) { $found = 'none' }
-    $missing.Add("Visual Studio 2022 or Build Tools 2022 with MSVC v143 x64 and MSBuild is required. Locator reported versions: $found.")
+    $locator = if ($vswhere) { 'available' } else { 'missing' }
+    $missing.Add("Visual Studio 2022 or Build Tools 2022 with MSVC v143 x64 and MSBuild is required. vswhere: $locator, versions: $found, candidate directories: $($paths.Count).")
 }
 
 $kitsKey = 'HKLM:\SOFTWARE\Microsoft\Windows Kits\Installed Roots'
