@@ -3,6 +3,8 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.IO.Pipes;
+using System.Runtime.InteropServices;
+using Microsoft.Win32.SafeHandles;
 using WinTkaa.Contracts;
 
 namespace WinTkaa.Studio;
@@ -26,7 +28,12 @@ internal sealed class CoreProcessTransport : ICoreTransport, IDisposable
         try
         {
             if (!current.Pipe.IsConnected)
+            {
                 await current.Pipe.ConnectAsync(token).ConfigureAwait(false);
+                if (!GetNamedPipeServerProcessId(current.Pipe.SafePipeHandle, out uint serverId) ||
+                    serverId != (uint)current.Process.Id)
+                    throw new UnauthorizedAccessException("Pipe server does not match the bundled Core process.");
+            }
 
             await FrameCodec.WriteAsync(current.Pipe, request, token).ConfigureAwait(false);
             return await FrameCodec.ReadAsync(current.Pipe, token).ConfigureAwait(false);
@@ -42,6 +49,10 @@ internal sealed class CoreProcessTransport : ICoreTransport, IDisposable
             throw;
         }
     }
+
+    [DllImport("kernel32.dll", ExactSpelling = true, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetNamedPipeServerProcessId(SafePipeHandle pipe, out uint processId);
 
     public void Dispose()
     {

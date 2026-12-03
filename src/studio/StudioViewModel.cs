@@ -58,7 +58,7 @@ internal sealed class StudioViewModel : ObservableObject
                 CoreError.TransportUnavailable => "Не удалось запустить Core или подключиться к нему.",
                 _ => $"Ошибка протокола Core ({e.Code})"
             };
-            WriteEvent("connection_failed", e.Code.ToString());
+            WriteEvent("connection_failed", e.Code.ToString(), e.InnerException?.GetType().Name);
         }
         catch (OperationCanceledException) when (lifetime.IsCancellationRequested)
         {
@@ -66,6 +66,6 @@ internal sealed class StudioViewModel : ObservableObject
         }
     }
 
-    private static void WriteEvent(string name, string? errorCode = null) =>
-        Trace.WriteLine(JsonSerializer.Serialize(new { component = "studio", @event = name, errorCode }));
+    private static void WriteEvent(string name, string? errorCode = null, string? cause = null) =>
+        Trace.WriteLine(JsonSerializer.Serialize(new { component = "studio", @event = name, errorCode, cause }));
 }

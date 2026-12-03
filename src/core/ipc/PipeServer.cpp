@@ -43,13 +43,14 @@ Handle create_pipe(std::string_view session_id)
         return {};
     const Handle token(raw_token);
     auto groups = token_info(token.get(), TokenLogonSid);
-    auto user = token_info(token.get(), TokenUser);
-    if (groups.empty() || user.empty())
+    // Match the Windows token-owner check used by .NET PipeOptions.CurrentUserOnly.
+    auto owner_info = token_info(token.get(), TokenOwner);
+    if (groups.empty() || owner_info.empty())
         return {};
 
     auto* session = reinterpret_cast<TOKEN_GROUPS*>(groups.data());
-    auto* owner = reinterpret_cast<TOKEN_USER*>(user.data());
-    if (session->GroupCount != 1 || !IsValidSid(session->Groups[0].Sid) || !IsValidSid(owner->User.Sid))
+    auto* owner = reinterpret_cast<TOKEN_OWNER*>(owner_info.data());
+    if (session->GroupCount != 1 || !IsValidSid(session->Groups[0].Sid) || !IsValidSid(owner->Owner))
         return {};
 
     alignas(DWORD) std::array<BYTE, sizeof(ACL) + sizeof(ACCESS_ALLOWED_ACE) + SECURITY_MAX_SID_SIZE> acl{};
@@ -59,7 +60,7 @@ Handle create_pipe(std::string_view session_id)
         !AddAccessAllowedAce(dacl, ACL_REVISION, FILE_GENERIC_READ | FILE_GENERIC_WRITE,
             session->Groups[0].Sid) ||
         !InitializeSecurityDescriptor(&descriptor, SECURITY_DESCRIPTOR_REVISION) ||
-        !SetSecurityDescriptorOwner(&descriptor, owner->User.Sid, FALSE) ||
+        !SetSecurityDescriptorOwner(&descriptor, owner->Owner, FALSE) ||
         !SetSecurityDescriptorDacl(&descriptor, TRUE, dacl, FALSE))
         return {};
 
