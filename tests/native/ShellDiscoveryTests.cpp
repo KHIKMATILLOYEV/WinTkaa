@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "shell/ShellDiscovery.hpp"
+#include "shell/DisplayTopology.hpp"
 
 #include <algorithm>
 #include <cstdint>
@@ -85,5 +86,47 @@ TEST(ShellDiscovery, ReturnsOnlySnapshotMonitorReferences)
         if (!monitor.is_null())
             EXPECT_TRUE(sources.contains(monitor.get<std::string>()));
     }
+}
+
+wintkaa::shell::Monitor monitor_at(std::wstring_view name, LONG left)
+{
+    wintkaa::shell::Monitor monitor{};
+    std::ranges::copy(name, monitor.info.szDevice);
+    monitor.info.rcMonitor = {left, 0, left + 1920, 1080};
+    return monitor;
+}
+
+TEST(ShellDiscovery, MatchesVirtualCloneSourcesAtTheSameDesktopOrigin)
+{
+    const std::vector monitors{monitor_at(L"DISPLAY6", 0), monitor_at(L"DISPLAY2", -1920)};
+    const std::vector<wintkaa::shell::DisplayPath> paths{
+        {L"DISPLAY8", POINTL{0, 0}, "clone-b"},
+        {L"DISPLAY9", POINTL{0, 0}, "clone-a"},
+        {L"display6", std::nullopt, "clone-a"},
+        {L"DISPLAY2", POINTL{-1920, 0}, "extended"},
+    };
+
+    const auto targets = wintkaa::shell::match_display_targets(monitors, paths);
+    ASSERT_EQ(targets.size(), 2u);
+    EXPECT_TRUE(targets[0].complete);
+    EXPECT_EQ(targets[0].paths, (std::vector<std::string>{"clone-a", "clone-b"}));
+    EXPECT_TRUE(targets[1].complete);
+    EXPECT_EQ(targets[1].paths, std::vector<std::string>{"extended"});
+}
+
+TEST(ShellDiscovery, LeavesAnAmbiguousSourcePositionUnassigned)
+{
+    const std::vector monitors{monitor_at(L"DISPLAY6", 0), monitor_at(L"DISPLAY2", 0)};
+    const std::vector<wintkaa::shell::DisplayPath> paths{
+        {L"DISPLAY6", POINTL{0, 0}, "known"},
+        {L"DISPLAY8", POINTL{0, 0}, "ambiguous"},
+    };
+
+    const auto targets = wintkaa::shell::match_display_targets(monitors, paths);
+    ASSERT_EQ(targets.size(), 2u);
+    EXPECT_FALSE(targets[0].complete);
+    EXPECT_EQ(targets[0].paths, std::vector<std::string>{"known"});
+    EXPECT_FALSE(targets[1].complete);
+    EXPECT_TRUE(targets[1].paths.empty());
 }
 }

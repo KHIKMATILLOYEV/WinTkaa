@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "shell/ShellDiscovery.hpp"
+#include "shell/DisplayTopology.hpp"
 
 #include <algorithm>
 #include <cstdint>
@@ -16,6 +17,9 @@ namespace wintkaa
 namespace
 {
 using nlohmann::json;
+using shell::DisplayPath;
+using shell::DisplayTargets;
+using shell::Monitor;
 
 std::string utf8(const std::wstring& value)
 {
@@ -76,16 +80,23 @@ ProcessHandle open_explorer(DWORD pid)
     return process;
 }
 
-struct DisplayPath
+std::optional<POINTL> source_position(const DISPLAYCONFIG_PATH_INFO& path,
+    std::span<const DISPLAYCONFIG_MODE_INFO> modes)
 {
-    std::wstring source;
-    std::string target;
-};
+    const bool virtual_mode = (path.flags & DISPLAYCONFIG_PATH_SUPPORT_VIRTUAL_MODE) != 0;
+    const UINT32 index = virtual_mode ? path.sourceInfo.sourceModeInfoIdx : path.sourceInfo.modeInfoIdx;
+    const UINT32 invalid_index = virtual_mode ? DISPLAYCONFIG_PATH_SOURCE_MODE_IDX_INVALID
+        : DISPLAYCONFIG_PATH_MODE_IDX_INVALID;
+    if (index == invalid_index || index >= modes.size() || modes[index].infoType != DISPLAYCONFIG_MODE_INFO_TYPE_SOURCE)
+        return std::nullopt;
+    return modes[index].sourceMode.position;
+}
 
 LONG read_display_paths(std::vector<DisplayPath>& paths)
 {
-    constexpr UINT32 flags = QDC_ONLY_ACTIVE_PATHS;
+    constexpr UINT32 flags = QDC_ONLY_ACTIVE_PATHS | QDC_VIRTUAL_MODE_AWARE;
     std::vector<DISPLAYCONFIG_PATH_INFO> active;
+    std::vector<DISPLAYCONFIG_MODE_INFO> modes;
     LONG status = ERROR_INSUFFICIENT_BUFFER;
     // Topology can change between sizing and querying the arrays.
     for (int attempt = 0; attempt < 3 && status == ERROR_INSUFFICIENT_BUFFER; ++attempt)
@@ -95,14 +106,17 @@ LONG read_display_paths(std::vector<DisplayPath>& paths)
         status = GetDisplayConfigBufferSizes(flags, &path_count, &mode_count);
         if (status != ERROR_SUCCESS)
             break;
-        if (path_count == 0 || mode_count == 0)
+        if (path_count == 0)
             return ERROR_SUCCESS;
 
         active.resize(path_count);
-        std::vector<DISPLAYCONFIG_MODE_INFO> modes(mode_count);
+        modes.resize(std::max<UINT32>(mode_count, 1));
         status = QueryDisplayConfig(flags, &path_count, active.data(), &mode_count, modes.data(), nullptr);
         if (status == ERROR_SUCCESS)
+        {
             active.resize(path_count);
+            modes.resize(mode_count);
+        }
     }
 
     if (status != ERROR_SUCCESS)
@@ -114,11 +128,9 @@ LONG read_display_paths(std::vector<DisplayPath>& paths)
         source.header = {DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME, sizeof(source),
             path.sourceInfo.adapterId, path.sourceInfo.id};
         const LONG source_status = DisplayConfigGetDeviceInfo(&source.header);
-        if (source_status != ERROR_SUCCESS)
-        {
+        const auto position = source_position(path, modes);
+        if (source_status != ERROR_SUCCESS && !position)
             status = source_status;
-            continue;
-        }
 
         DISPLAYCONFIG_TARGET_DEVICE_NAME target{};
         target.header = {DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_NAME, sizeof(target),
@@ -126,17 +138,12 @@ LONG read_display_paths(std::vector<DisplayPath>& paths)
         std::string device_path;
         if (DisplayConfigGetDeviceInfo(&target.header) == ERROR_SUCCESS)
             device_path = utf8(target.monitorDevicePath);
-        paths.push_back({source.viewGdiDeviceName, std::move(device_path)});
+        paths.push_back({source_status == ERROR_SUCCESS ? source.viewGdiDeviceName : L"",
+            position, std::move(device_path)});
     }
 
     return status;
 }
-
-struct Monitor
-{
-    HMONITOR handle;
-    MONITORINFOEXW info;
-};
 
 BOOL CALLBACK collect_monitor(HMONITOR monitor, HDC, LPRECT, LPARAM data) noexcept
 {
@@ -162,31 +169,15 @@ json bounds(const RECT& rect)
     return {{"left", rect.left}, {"top", rect.top}, {"right", rect.right}, {"bottom", rect.bottom}};
 }
 
-json monitor_details(const Monitor& monitor, const std::vector<DisplayPath>& paths)
+json monitor_details(const Monitor& monitor, DisplayTargets targets)
 {
     const auto& info = monitor.info;
-    std::vector<std::string> targets;
-    bool failed_target = false;
-    // Duplicate mode can expose several physical targets for a single GDI source.
-    for (const auto& path : paths)
-    {
-        if (!equal_windows_name(info.szDevice, path.source.c_str()))
-            continue;
-
-        if (path.target.empty())
-            failed_target = true;
-        else
-            targets.push_back(path.target);
-    }
-    std::ranges::sort(targets);
-    targets.erase(std::unique(targets.begin(), targets.end()), targets.end());
-
     return {
         {"gdiDevice", utf8(info.szDevice)},
         {"primary", (info.dwFlags & MONITORINFOF_PRIMARY) != 0},
         {"bounds", bounds(info.rcMonitor)},
-        {"displayConfigComplete", !targets.empty() && !failed_target},
-        {"targetDevicePaths", std::move(targets)},
+        {"displayConfigComplete", targets.complete},
+        {"targetDevicePaths", std::move(targets.paths)},
     };
 }
 
@@ -288,6 +279,49 @@ void append_taskbars(json& snapshot, const std::vector<Monitor>& monitors)
 }
 }
 
+std::vector<DisplayTargets> shell::match_display_targets(std::span<const Monitor> monitors,
+    std::span<const DisplayPath> paths)
+{
+    std::vector<DisplayTargets> matched(monitors.size());
+    bool all_paths_matched = true;
+    for (const auto& path : paths)
+    {
+        auto monitor = std::ranges::find_if(monitors, [&](const Monitor& candidate) {
+            return equal_windows_name(candidate.info.szDevice, path.source.c_str());
+        });
+        if (monitor == monitors.end() && path.source_position)
+        {
+            const auto same_origin = [&](const Monitor& candidate) {
+                const auto& rect = candidate.info.rcMonitor;
+                return rect.left == path.source_position->x && rect.top == path.source_position->y;
+            };
+            // Virtual clone sources can have distinct names but share one desktop origin.
+            const auto first = std::ranges::find_if(monitors, same_origin);
+            if (first != monitors.end() && std::find_if(std::next(first), monitors.end(), same_origin) == monitors.end())
+                monitor = first;
+        }
+        if (monitor == monitors.end())
+        {
+            all_paths_matched = false;
+            continue;
+        }
+
+        auto& targets = matched[static_cast<std::size_t>(monitor - monitors.begin())];
+        if (path.target.empty())
+            targets.complete = false;
+        else
+            targets.paths.push_back(path.target);
+    }
+
+    for (auto& targets : matched)
+    {
+        std::ranges::sort(targets.paths);
+        targets.paths.erase(std::unique(targets.paths.begin(), targets.paths.end()), targets.paths.end());
+        targets.complete = targets.complete && all_paths_matched && !targets.paths.empty();
+    }
+    return matched;
+}
+
 std::string_view taskbar_role(HWND window)
 {
     wchar_t name[64]{};
@@ -312,6 +346,7 @@ json discover_taskbars()
 
     json snapshot = {
         {"displayConfigError", path_status},
+        {"displayConfigPathCount", paths.size()},
         {"monitorsEnumerated", enumerated},
         {"monitors", json::array()},
         {"explorer", nullptr},
@@ -320,8 +355,9 @@ json discover_taskbars()
     std::ranges::sort(monitors, {}, [](const Monitor& monitor) {
         return std::wstring_view(monitor.info.szDevice);
     });
-    for (const auto& monitor : monitors)
-        snapshot["monitors"].push_back(monitor_details(monitor, paths));
+    auto targets = shell::match_display_targets(monitors, paths);
+    for (std::size_t index = 0; index < monitors.size(); ++index)
+        snapshot["monitors"].push_back(monitor_details(monitors[index], std::move(targets[index])));
 
     append_taskbars(snapshot, monitors);
     return snapshot;
