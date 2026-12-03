@@ -5,4 +5,4 @@
 - Синтаксис и тесты диагностического скрипта — `pwsh -NoProfile -File tests/qa/Test-CollectBaseline.ps1`. На Linux x64 с PowerShell 7.5.4 прошли 11 утверждений.
 - Форматирование и конфликты — `git diff --cached --check`. Локальные ссылки документации сверяются с файлами. Список M01–M50 и зависимости сверяются с приложенным мастер-планом.
 - История исходников — `git bundle verify WinTkaa-M01.git.bundle`, новый `git clone -b feat/M01-audit-baseline` из bundle и `git fsck --strict`.
-- Точная версия Windows и измерения Explorer — NOT RUN. Шаги по [методике Windows](../docs/qa/windows-baseline.md).
+- Точная версия Windows, расположение дисплеев и измерение CPU Explorer — PASS по отчёту пользователя. Наблюдения при автоскрытии и закрытии Блокнота — NOT RUN. Шаги по [методике Windows](../docs/qa/windows-baseline.md).

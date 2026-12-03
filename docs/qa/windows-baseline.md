@@ -12,6 +12,12 @@
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\qa\Collect-Baseline.ps1 -IdleSeconds 300 -OutputPath .\WinTkaa-Windows-Baseline.json
 ```
 
+Если открыта внешняя папка архива, где лежит `WinTkaa-M01.git.bundle`, используйте путь от неё.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\WinTkaa\tools\qa\Collect-Baseline.ps1 -IdleSeconds 300 -OutputPath .\WinTkaa-Windows-Baseline.json
+```
+
 `-ExecutionPolicy Bypass` действует в запущенном экземпляре PowerShell. Если организация блокирует выполнение, используйте ручной сбор ниже. При повторном запуске задайте новое имя отчёта. Скрипт защищает предыдущий файл от перезаписи. В отчёт попадают сборка, издание, версия файла Explorer текущего сеанса, границы экранов по данным WinForms, версии инструментов и состояния обнаруженных утилит. Имена пользователей, пути исполняемых файлов, PID, EDID и серийные номера не записываются.
 
 `idle.status = sampled` означает, что между началом и концом получены сравнимые счётчики Explorer. Метод делит сумму прироста CPU времени процессов Explorer текущего сеанса на длительность замера и число логических процессоров, доступных сборщику. Это доля вычислительного времени Explorer за интервал. Фоновые приложения и вмешательство между началом и концом проверяются по условиям прогона. Если `idle.status` имеет другое значение, сохраните причину из `idle.reason`.
