@@ -44,4 +44,4 @@ Core находится в `out\native\windows-x64\src\core\<Debug или Releas
 
 ## CI
 
-`.github/workflows/ci.yml` запускает те же команды на `windows-2025` для Debug и Release. Ссылка на фактический запуск появится после публикации ветки. Локальные результаты и ограничения записаны в [отчёте M02](test-reports/M02.md).
+`.github/workflows/ci.yml` запускает те же команды на `windows-2022` для Debug и Release. Образ содержит Visual Studio 2022/v143. [GitHub Actions](https://github.com/KHIKMATILLOYEV/WinTkaa/actions) Локальные результаты и ограничения записаны в [отчёте M02](test-reports/M02.md).
