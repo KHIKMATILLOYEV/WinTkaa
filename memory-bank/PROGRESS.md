@@ -15,3 +15,7 @@
 Репозиторий и PR M02 опубликованы. Первый прогон Windows CI остановился на несовпадении Visual Studio. Метка runner изменена с `windows-2025` на `windows-2022`, который использует Visual Studio 2022/v143. [PR M02](https://github.com/KHIKMATILLOYEV/WinTkaa/pull/3)
 
 На Windows Server 2022 прошли проверки Debug и Release. MSVC 19.44 и Windows SDK 10.0.26100.0 подтверждены в логах. Первый образ содержал другую версию VS, поиск установок на новом образе потребовал резервного пути. Код ожидаемого результата `git check-ignore` нормализован после всех утверждений. [Успешный итоговый прогон](https://github.com/KHIKMATILLOYEV/WinTkaa/actions/runs/47174231013)
+
+## Foundation M03
+
+Реализованы контракт v1, интерфейс адаптера, демонстрационный Core, локальный транспорт и экран состояния Studio. Контракт выверяется тестами GoogleTest и xUnit. [Отчёт](../docs/test-reports/M03.md)

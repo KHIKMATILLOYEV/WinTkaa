@@ -1,12 +1,28 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include <iostream>
+#include <string_view>
+
+#ifdef _WIN32
+#include "ipc/PipeServer.hpp"
+#endif
 
 #if !defined(_M_X64) && !defined(__x86_64__)
 #error WinTkaa.Core requires an x64 target.
 #endif
 
-int main()
+int main(int argc, char* argv[])
 {
-    std::cout << "WinTkaa.Core M02\n";
-    return 0;
+    if (argc == 1)
+    {
+        std::cout << "WinTkaa.Core M02\n";
+        return 0;
+    }
+#ifdef _WIN32
+    if (argc == 3 && std::string_view(argv[1]) == "--mock-pipe")
+        return wintkaa::run_mock_pipe(argv[2]);
+#else
+    static_cast<void>(argv);
+#endif
+    std::cerr << "Unsupported Core arguments.\n";
+    return 2;
 }

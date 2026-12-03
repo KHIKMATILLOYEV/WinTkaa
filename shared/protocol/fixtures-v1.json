@@ -1,0 +1,188 @@
+[
+  {
+    "name": "status",
+    "request": {
+      "protocolVersion": 1,
+      "requestId": "00000000000000000000000000000001",
+      "operation": "GetStatus",
+      "payload": {}
+    },
+    "response": {
+      "protocolVersion": 1,
+      "requestId": "00000000000000000000000000000001",
+      "result": {
+        "mode": "mock",
+        "phase": "ready"
+      },
+      "errorCode": null
+    }
+  },
+  {
+    "name": "capabilities",
+    "request": {
+      "protocolVersion": 1,
+      "requestId": "00000000000000000000000000000002",
+      "operation": "GetCapabilities",
+      "payload": {}
+    },
+    "response": {
+      "protocolVersion": 1,
+      "requestId": "00000000000000000000000000000002",
+      "result": {
+        "capabilities": [
+          {
+            "operation": "GetStatus",
+            "availability": "mock"
+          },
+          {
+            "operation": "GetCapabilities",
+            "availability": "mock"
+          },
+          {
+            "operation": "ListMonitors",
+            "availability": "mock"
+          },
+          {
+            "operation": "GetSettings",
+            "availability": "unavailable"
+          },
+          {
+            "operation": "PreviewPlan",
+            "availability": "unavailable"
+          },
+          {
+            "operation": "ApplyTrial",
+            "availability": "unavailable"
+          },
+          {
+            "operation": "ConfirmTrial",
+            "availability": "unavailable"
+          },
+          {
+            "operation": "CancelTrial",
+            "availability": "unavailable"
+          },
+          {
+            "operation": "ApplySafe",
+            "availability": "unavailable"
+          },
+          {
+            "operation": "Undo",
+            "availability": "unavailable"
+          },
+          {
+            "operation": "Redo",
+            "availability": "unavailable"
+          },
+          {
+            "operation": "Reset",
+            "availability": "unavailable"
+          },
+          {
+            "operation": "SetRules",
+            "availability": "unavailable"
+          },
+          {
+            "operation": "ExportDiagnostics",
+            "availability": "unavailable"
+          }
+        ]
+      },
+      "errorCode": null
+    }
+  },
+  {
+    "name": "monitors",
+    "request": {
+      "protocolVersion": 1,
+      "requestId": "00000000000000000000000000000003",
+      "operation": "ListMonitors",
+      "payload": {}
+    },
+    "response": {
+      "protocolVersion": 1,
+      "requestId": "00000000000000000000000000000003",
+      "result": {
+        "monitors": [
+          {
+            "id": "mock-primary",
+            "label": "Демонстрационный основной",
+            "primary": true,
+            "width": 1920,
+            "height": 1080
+          },
+          {
+            "id": "mock-secondary",
+            "label": "Демонстрационный второй",
+            "primary": false,
+            "width": 2560,
+            "height": 1440
+          }
+        ]
+      },
+      "errorCode": null
+    }
+  },
+  {
+    "name": "unknown-version",
+    "request": {
+      "protocolVersion": 2,
+      "requestId": "00000000000000000000000000000004",
+      "operation": "GetStatus",
+      "payload": {}
+    },
+    "response": {
+      "protocolVersion": 1,
+      "requestId": "00000000000000000000000000000004",
+      "result": null,
+      "errorCode": "UnsupportedVersion"
+    }
+  },
+  {
+    "name": "wrong-payload",
+    "request": {
+      "protocolVersion": 1,
+      "requestId": "00000000000000000000000000000005",
+      "operation": "ListMonitors",
+      "payload": {
+        "unexpected": true
+      }
+    },
+    "response": {
+      "protocolVersion": 1,
+      "requestId": "00000000000000000000000000000005",
+      "result": null,
+      "errorCode": "InvalidPayload"
+    }
+  },
+  {
+    "name": "reserved",
+    "request": {
+      "protocolVersion": 1,
+      "requestId": "00000000000000000000000000000006",
+      "operation": "ApplyTrial",
+      "payload": {}
+    },
+    "response": {
+      "protocolVersion": 1,
+      "requestId": "00000000000000000000000000000006",
+      "result": null,
+      "errorCode": "UnsupportedOperation"
+    }
+  },
+  {
+    "name": "unknown-operation",
+    "request": {
+      "protocolVersion": 1,
+      "requestId": "00000000000000000000000000000007",
+      "operation": "Execute",
+      "payload": {}
+    },
+    "response": {
+      "protocolVersion": 1,
+      "requestId": "00000000000000000000000000000007",
+      "result": null,
+      "errorCode": "UnknownOperation"
+    }
+  }
+]

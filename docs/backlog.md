@@ -2,7 +2,7 @@
 
 Порядок и зависимости взяты из MASTER PLAN 1.0. Критерии каждого модуля действуют по мастер-плану. Issue создаётся в целевом репозитории, когда доступен GitHub.
 
-**M01 завершён.** Windows CI для M02 прошёл. M03 следует после слияния [PR M02](https://github.com/KHIKMATILLOYEV/WinTkaa/pull/3).
+**M01 и M02 завершены.** Текущий модуль — [M03](https://github.com/KHIKMATILLOYEV/WinTkaa/issues/4).
 
 ## I. Foundation
 

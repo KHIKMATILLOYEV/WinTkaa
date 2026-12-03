@@ -1,4 +1,4 @@
-# Сборка и проверка M02
+# Сборка и проверка WinTkaa
 
 ## Проверка инструментов
 
@@ -20,14 +20,14 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\bootstrap.ps1
 
 ## Чистый checkout
 
-Если вы получили ZIP, откройте внешнюю папку архива, где лежит `WinTkaa-M02.git.bundle`. Создайте новую рабочую папку из Git-истории.
+Откройте PowerShell в папке, где будет новая рабочая копия.
 
 ```powershell
-git clone -b feat/M02-dev-environment .\WinTkaa-M02.git.bundle .\WinTkaa-M02-Dev
-Set-Location .\WinTkaa-M02-Dev
+git clone -b develop https://github.com/KHIKMATILLOYEV/WinTkaa.git
+Set-Location .\WinTkaa
 ```
 
-Для GitHub после публикации используется обычный `git clone` с нужной веткой.
+Для проверки рабочей ветки замените `develop` в команде на имя ветки PR.
 
 ## Сборка и тесты
 
@@ -40,8 +40,8 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\build.ps1 -Confi
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\test.ps1 -Configuration Release
 ```
 
-Core находится в `out\native\windows-x64\src\core\<Debug или Release>\WinTkaa.Core.exe` и выводит `WinTkaa.Core M02`. Studio находится в `src\studio\bin\<Debug или Release>\net10.0-windows\win-x64\WinTkaa.exe` и открывает окно проверки WPF. Тест `--smoke-test` создаёт окно без показа, проверяет инициализацию XAML и возвращает код результата. CTest проверяет вывод и успешный выход Core. Тесты также проверяют расчёт замера M01 и правила `.gitignore`.
+Core находится в `out\native\windows-x64\src\core\<Debug или Release>\WinTkaa.Core.exe` и выводит `WinTkaa.Core M02`. Studio находится в `src\studio\bin\<Debug или Release>\net10.0-windows\win-x64\WinTkaa.exe` и открывает окно проверки WPF. Скрипт сборки копирует Core рядом со Studio. Дымовой запуск создаёт окно без показа, запускает Core и проверяет IPC. CTest и `dotnet test` проверяют протокол, неправильные данные и дедлайн. Сценарии M01 и правила `.gitignore` тоже запускаются.
 
 ## CI
 
-`.github/workflows/ci.yml` запускает те же команды на `windows-2022` для Debug и Release. Образ содержит Visual Studio 2022/v143. [GitHub Actions](https://github.com/KHIKMATILLOYEV/WinTkaa/actions) Локальные результаты и ограничения записаны в [отчёте M02](test-reports/M02.md).
+`.github/workflows/ci.yml` запускает те же команды на `windows-2022` для Debug и Release. Образ содержит Visual Studio 2022/v143. [GitHub Actions](https://github.com/KHIKMATILLOYEV/WinTkaa/actions) Локальные результаты и ограничения записаны в [отчёте M03](test-reports/M03.md).

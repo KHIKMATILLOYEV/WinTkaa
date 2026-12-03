@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "WinTkaa Core request v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "protocolVersion",
+    "requestId",
+    "operation",
+    "payload"
+  ],
+  "properties": {
+    "protocolVersion": {
+      "const": 1
+    },
+    "requestId": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{32}$"
+    },
+    "operation": {
+      "enum": [
+        "GetStatus",
+        "GetCapabilities",
+        "ListMonitors",
+        "GetSettings",
+        "PreviewPlan",
+        "ApplyTrial",
+        "ConfirmTrial",
+        "CancelTrial",
+        "ApplySafe",
+        "Undo",
+        "Redo",
+        "Reset",
+        "SetRules",
+        "ExportDiagnostics"
+      ]
+    },
+    "payload": {
+      "type": "object"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "operation": {
+            "enum": [
+              "GetStatus",
+              "GetCapabilities",
+              "ListMonitors"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "maxProperties": 0
+          }
+        }
+      }
+    }
+  ]
+}

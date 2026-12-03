@@ -1,7 +1,7 @@
 # Продолжение WinTkaa
 
-Проверки M02 пройдены. Исходники опубликованы в [WinTkaa](https://github.com/KHIKMATILLOYEV/WinTkaa). [PR №3](https://github.com/KHIKMATILLOYEV/WinTkaa/pull/3) направлен в `develop`.
+M01 и M02 закрыты. M03 находится в [рабочей задаче №4](https://github.com/KHIKMATILLOYEV/WinTkaa/issues/4) и ветке `feat/M03-contracts`. Базовый коммит для M03 — `7d370a7` в `develop`.
 
-1. M01 закрыт по системному замеру и наблюдениям обоих мониторов. [Отчёт M01](../docs/test-reports/M01.md)
-2. M02 собран из чистого checkout. В GitHub Actions прошли Debug и Release для MSVC Core и WPF Studio. [Исходные данные сборки](../docs/test-reports/M02.md) · [Успешный прогон](https://github.com/KHIKMATILLOYEV/WinTkaa/actions/runs/47174231013)
-3. Для M03 обновить `develop` с GitHub после слияния PR №3. Начать с [мастер-плана](PROJECT.md), [очереди модулей](../docs/backlog.md) и [архитектуры](../docs/architecture.md). Рабочая основа — `origin/develop`.
+1. [Контракт v1](../docs/protocol.md) и [ADR-002](../docs/adr/ADR-002-native-managed-contract.md) определяют границы Core/Studio.
+2. [Отчёт M03](../docs/test-reports/M03.md) хранит прогоны и статусы. Для приёмки нужен Windows CI с подключением Studio к Core.
+3. После проверки M03 следующий модуль — M04, read-only обнаружение панели. Начать с [очереди](../docs/backlog.md) и мастер-плана.
