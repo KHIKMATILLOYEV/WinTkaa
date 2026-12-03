@@ -10,3 +10,4 @@
 - Для M02 подтверждены сборка MSVC и дымовые тесты Core и Studio на Windows Server 2022 x64 в Debug и Release. [Успешный прогон](https://github.com/KHIKMATILLOYEV/WinTkaa/actions/runs/47174231013)
 
 - M03 проверяет совместимость версий, ошибки данных, кадрирование и таймаут. Windows CI проверяет процесс Core и три ответа для Studio. [M03](../docs/test-reports/M03.md)
+- M03 прошёл сквозной тест на Windows Server 2022 x64. Core и Studio обменялись тремя сообщениями в демонстрационном режиме, 13 xUnit-тестов в каждой конфигурации прошли. [Прогон](https://github.com/KHIKMATILLOYEV/WinTkaa/actions/runs/47179790546)
