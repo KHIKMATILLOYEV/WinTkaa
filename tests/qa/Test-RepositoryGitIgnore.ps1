@@ -26,3 +26,4 @@ foreach ($entry in $cases.GetEnumerator()) {
     }
 }
 Write-Host "PASS repository ignore policy ($($cases.Count) paths)"
+exit 0
