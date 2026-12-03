@@ -25,3 +25,5 @@
 ## Foundation M04
 
 На базе `develop` добавлены режимы Core для разового снимка и наблюдения за окнами панели Explorer, сопоставление HWND и HMONITOR с активными путями DisplayConfig и проверки для Windows CI. Состояние приёмки и сценарии на 1–3 дисплеях описаны в [отчёте M04](../docs/test-reports/M04.md).
+
+[PR №7](https://github.com/KHIKMATILLOYEV/WinTkaa/pull/7) прошёл Windows CI в Debug и Release на `bfac9b5`. Логи подтвердили 4 CTest, 13 xUnit-тестов и сквозной обмен Studio с Core в каждой конфигурации. Реальная матрица дисплеев и событий оболочки остаётся открытой. [Прогон](https://github.com/KHIKMATILLOYEV/WinTkaa/actions/runs/47222791881)
