@@ -6,6 +6,8 @@ public sealed record CoreCapability(string Operation, string Availability);
 public sealed record CoreMonitor(string Id, string Label, bool Primary, int Width, int Height);
 public sealed record CapabilitiesResult(CoreCapability[] Capabilities);
 public sealed record MonitorsResult(CoreMonitor[] Monitors);
+public sealed record CoreTaskbar(string MonitorId, string Role, int Dpi);
+public sealed record DesktopSnapshot(CoreMonitor[] Monitors, CoreTaskbar[] Taskbars, bool? AutoHide);
 
 public enum CoreError
 {

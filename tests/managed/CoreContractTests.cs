@@ -40,6 +40,26 @@ public sealed class CoreContractTests
     }
 
     [Fact]
+    public async Task ReadsDesktopStateAndKeepsAnUnknownAutoHideValue()
+    {
+        Assert.Equal(new CoreStatus("desktop", "ready"),
+            await ReplyWith(1, """{"mode":"desktop","phase":"ready"}""").GetStatusAsync(TestToken));
+        var client = ReplyWith(1, """
+            {"monitors":[{"id":"live-a","label":"DISPLAY1","primary":true,"width":1920,"height":1080}],
+             "taskbars":[{"monitorId":"live-a","role":"primary","dpi":120}],"autoHide":null}
+            """);
+        var snapshot = await client.GetDesktopSnapshotAsync(TestToken);
+        Assert.Equal(new CoreTaskbar("live-a", "primary", 120), Assert.Single(snapshot.Taskbars));
+        Assert.Null(snapshot.AutoHide);
+    }
+
+    [Theory]
+    [InlineData("""{"monitors":[],"taskbars":[{"monitorId":"absent","role":"primary","dpi":96}],"autoHide":false}""")]
+    [InlineData("""{"monitors":[],"taskbars":[]}""")]
+    public async Task RejectsAnIncompleteDesktopSnapshot(string payload) =>
+        await Error(ReplyWith(1, payload).GetDesktopSnapshotAsync(TestToken), CoreError.InvalidResponse);
+
+    [Fact]
     public async Task RejectsResponseVersionMismatch()
     {
         var client = ReplyWith(2, """{"mode":"mock","phase":"ready"}""");

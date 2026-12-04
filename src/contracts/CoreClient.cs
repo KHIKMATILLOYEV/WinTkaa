@@ -28,6 +28,9 @@ public sealed class CoreClient(ICoreTransport transport, TimeSpan timeout)
         SendAsync<MonitorsResult>("ListMonitors", token);
 
 
+    public Task<DesktopSnapshot> GetDesktopSnapshotAsync(CancellationToken token) =>
+        SendAsync<DesktopSnapshot>("GetDesktopSnapshot", token);
+
     private async Task<T> SendAsync<T>(string operation, CancellationToken token) where T : class
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
@@ -109,11 +112,18 @@ public sealed class CoreClient(ICoreTransport transport, TimeSpan timeout)
 
     private static bool IsValidResult(object result) => result switch
     {
-        CoreStatus { Mode: "mock", Phase: "starting" or "ready" or "stopped" } => true,
+        CoreStatus { Mode: "mock" or "desktop", Phase: "starting" or "ready" or "stopped" } => true,
         CapabilitiesResult registry => registry.Capabilities.All(value =>
-            value is { Operation.Length: > 0 and <= 32, Availability: "mock" or "unavailable" }),
-        MonitorsResult snapshot => snapshot.Monitors.All(value =>
-            value is { Id.Length: > 0 and <= 128, Label.Length: > 0 and <= 128, Width: > 0, Height: > 0 }),
+            value is { Operation.Length: > 0 and <= 32, Availability: "mock" or "readOnly" or "unavailable" }),
+        MonitorsResult snapshot => ValidMonitors(snapshot.Monitors),
+        DesktopSnapshot snapshot => ValidMonitors(snapshot.Monitors) && snapshot.Taskbars.All(panel =>
+            panel is { Role: "primary" or "secondary", Dpi: > 0 } &&
+            snapshot.Monitors.Any(monitor => monitor.Id == panel.MonitorId)),
         _ => false
     };
+
+    private static bool ValidMonitors(CoreMonitor[] monitors) =>
+        monitors.All(value => value is
+            { Id.Length: > 0 and <= 128, Label.Length: > 0 and <= 128, Width: > 0, Height: > 0 }) &&
+        monitors.Select(value => value.Id).Distinct(StringComparer.Ordinal).Count() == monitors.Length;
 }

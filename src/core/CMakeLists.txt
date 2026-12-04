@@ -13,8 +13,8 @@ if(WIN32)
   target_link_libraries(wintkaa_shell_discovery PUBLIC nlohmann_json::nlohmann_json PRIVATE user32 wtsapi32)
   list(APPEND core_targets wintkaa_shell_discovery)
 
-  target_sources(WinTkaa.Core PRIVATE ipc/PipeServer.cpp shell/TaskbarInspection.cpp shell/ExplorerRuntime.cpp)
-  target_link_libraries(WinTkaa.Core PRIVATE advapi32 ole32 oleaut32 version wintkaa_shell_discovery)
+  target_sources(WinTkaa.Core PRIVATE ipc/PipeServer.cpp shell/TaskbarInspection.cpp shell/ExplorerRuntime.cpp shell/WindowsTaskbarAdapter.cpp)
+  target_link_libraries(WinTkaa.Core PRIVATE advapi32 bcrypt ole32 oleaut32 shell32 version wintkaa_shell_discovery)
 endif()
 
 foreach(target IN LISTS core_targets)

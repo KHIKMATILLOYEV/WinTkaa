@@ -9,7 +9,7 @@ using WinTkaa.Contracts;
 
 namespace WinTkaa.Studio;
 
-internal sealed class CoreProcessTransport : ICoreTransport, IDisposable
+internal sealed class CoreProcessTransport(bool useSimulation) : ICoreTransport, IDisposable
 {
     private readonly object sync = new();
     private Session? session;
@@ -69,7 +69,7 @@ internal sealed class CoreProcessTransport : ICoreTransport, IDisposable
         session = null;
     }
 
-    private static Session StartSession()
+    private Session StartSession()
     {
         string id = Guid.NewGuid().ToString("N");
         var pipe = new NamedPipeClientStream(".", $"WinTkaa.M03.{id}", PipeDirection.InOut,
@@ -81,7 +81,7 @@ internal sealed class CoreProcessTransport : ICoreTransport, IDisposable
             RedirectStandardError = true,
             CreateNoWindow = true
         };
-        start.ArgumentList.Add("--mock-pipe");
+        start.ArgumentList.Add(useSimulation ? "--mock-pipe" : "--desktop-pipe");
         start.ArgumentList.Add(id);
         var process = new Process { StartInfo = start };
         process.ErrorDataReceived += (_, line) =>
@@ -98,8 +98,7 @@ internal sealed class CoreProcessTransport : ICoreTransport, IDisposable
         }
         catch (Exception e) when (e is Win32Exception or InvalidOperationException or IOException)
         {
-            pipe.Dispose();
-            process.Dispose();
+            new Session(pipe, process).Dispose();
             throw new IOException("Unable to start the bundled Core.", e);
         }
     }
@@ -108,9 +107,16 @@ internal sealed class CoreProcessTransport : ICoreTransport, IDisposable
     {
         public void Dispose()
         {
-            // EOF ends the child server. Unconnected servers have a bounded startup wait.
             Pipe.Dispose();
-            Process.Dispose();
+            try
+            {
+                // Give the server a chance to exit on EOF. A shell read can be blocked inside Windows.
+                if (!Process.WaitForExit(150))
+                    Process.Kill();
+            }
+            catch (InvalidOperationException) { }
+            catch (Win32Exception exception) { Trace.WriteLine(exception); }
+            finally { Process.Dispose(); }
         }
     }
 }

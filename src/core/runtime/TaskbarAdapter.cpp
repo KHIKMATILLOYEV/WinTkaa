@@ -3,11 +3,11 @@
 
 namespace wintkaa
 {
-std::vector<MonitorSnapshot> MockTaskbarAdapter::list_monitors() const
+DesktopSnapshot MockTaskbarAdapter::desktop_snapshot() const
 {
-    return {
+    return {{
         {"mock-primary", "Демонстрационный основной", true, 1920, 1080},
         {"mock-secondary", "Демонстрационный второй", false, 2560, 1440}
-    };
+    }, {}, std::nullopt};
 }
 }

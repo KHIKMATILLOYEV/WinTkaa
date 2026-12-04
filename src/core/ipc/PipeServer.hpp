@@ -5,5 +5,6 @@
 
 namespace wintkaa
 {
-int run_mock_pipe(std::string_view session_id);
+enum class CoreMode;
+int run_core_pipe(std::string_view session_id, CoreMode mode);
 }

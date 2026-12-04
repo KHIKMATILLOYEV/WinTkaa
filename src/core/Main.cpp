@@ -4,6 +4,7 @@
 
 #ifdef _WIN32
 #include "ipc/PipeServer.hpp"
+#include "ipc/Protocol.hpp"
 #include "shell/ShellDiscovery.hpp"
 #include "shell/TaskbarInspection.hpp"
 #endif
@@ -27,7 +28,9 @@ int main(int argc, char* argv[])
     if (argc == 2 && std::string_view(argv[1]) == "--inspect-taskbars")
         return wintkaa::run_taskbar_inspection();
     if (argc == 3 && std::string_view(argv[1]) == "--mock-pipe")
-        return wintkaa::run_mock_pipe(argv[2]);
+        return wintkaa::run_core_pipe(argv[2], wintkaa::CoreMode::mock);
+    if (argc == 3 && std::string_view(argv[1]) == "--desktop-pipe")
+        return wintkaa::run_core_pipe(argv[2], wintkaa::CoreMode::desktop);
 #else
     static_cast<void>(argv);
 #endif

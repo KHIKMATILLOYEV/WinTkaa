@@ -3,6 +3,7 @@
 
 #include "Protocol.hpp"
 #include "../runtime/TaskbarAdapter.hpp"
+#include "../shell/WindowsTaskbarAdapter.hpp"
 #include <windows.h>
 #include <array>
 #include <cstddef>
@@ -171,13 +172,16 @@ void serve(HANDLE pipe, Protocol& protocol)
 }
 }
 
-int run_mock_pipe(std::string_view session_id)
+int run_core_pipe(std::string_view session_id, CoreMode mode)
 {
     if (!is_valid_id(session_id))
         return 2;
 
-    const MockTaskbarAdapter adapter;
-    Protocol protocol(adapter, std::cerr);
+    const MockTaskbarAdapter mock;
+    const WindowsTaskbarAdapter desktop;
+    const ITaskbarAdapter& adapter = mode == CoreMode::desktop
+        ? static_cast<const ITaskbarAdapter&>(desktop) : static_cast<const ITaskbarAdapter&>(mock);
+    Protocol protocol(adapter, std::cerr, mode);
     const auto pipe = create_pipe(session_id);
     if (!pipe || !connect(pipe.get()))
     {

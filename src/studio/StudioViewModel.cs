@@ -13,6 +13,7 @@ internal sealed partial class StudioViewModel : ObservableObject
 {
     private readonly CoreClient client;
     private readonly CancellationToken lifetime;
+    private readonly bool simulation;
     private readonly DispatcherTimer? preferenceTimer;
     private readonly List<StudioPreset> userPresets = [];
     private string? selectedMonitorId;
@@ -38,6 +39,8 @@ internal sealed partial class StudioViewModel : ObservableObject
     private bool connecting;
     private double rotation = -12;
     private CoreMonitor[] coreMonitors = [];
+    private CoreTaskbar[] coreTaskbars = [];
+    private bool? autoHide;
     private StudioMonitor[] monitors = [];
     private StudioMonitor? selectedMonitor;
     private StudioPreset preset = PreviewCatalog.Default;
@@ -47,10 +50,11 @@ internal sealed partial class StudioViewModel : ObservableObject
     private bool favoritesOnly;
     private PresetCard[] cards = [];
 
-    public StudioViewModel(CoreClient client, CancellationToken lifetime, bool savePreferences = true)
+    public StudioViewModel(CoreClient client, CancellationToken lifetime, bool simulation, bool savePreferences = true)
     {
         this.client = client;
         this.lifetime = lifetime;
+        this.simulation = simulation;
         if (savePreferences)
         {
             preferenceTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(450) };
@@ -145,13 +149,22 @@ internal sealed partial class StudioViewModel : ObservableObject
     {
         var draft = PreviewFor(monitor);
         bool selected = monitor.Id == selectedMonitor?.Id;
-        return new MonitorCard(monitor, draft.Preset.Name, draft.Design, selected, !selected && !sharedPreview, AspectFor(monitor, aspect));
+        return new MonitorCard(monitor, draft.Preset.Name, draft.Design, selected, !selected && !sharedPreview,
+            AspectFor(monitor, aspect), TaskbarDescription(monitor.Id));
     }).ToArray();
     public PresetCard[] Cards { get => cards; private set => SetProperty(ref cards, value); }
     public bool HasNoCards => cards.Length == 0;
     public string GalleryCount => string.Format(CultureInfo.CurrentCulture, text["GalleryCount"], cards.Length);
     public bool Connected { get; private set; }
-    public string Status => text[connecting ? "Connecting" : Connected ? "Ready" : "Offline"];
+    public bool IsLiveDesktop => Connected && !simulation;
+    public string Status => text[connecting ? "Connecting" : !Connected ? "Offline" :
+        simulation ? "Ready" : "DesktopReady"];
+    public string AutoHideStatus => text[autoHide switch
+    {
+        true => "AutoHideOn",
+        false => "AutoHideOff",
+        null => "AutoHideUnknown"
+    }];
     public string PresetName => preset.Name;
     public string PresetFamily => text[preset.Family];
 
@@ -536,20 +549,32 @@ internal sealed partial class StudioViewModel : ObservableObject
         try
         {
             var core = await client.GetStatusAsync(lifetime);
-            if (core.Mode != "mock" || core.Phase != "ready")
+            if (core.Mode != (simulation ? "mock" : "desktop") || core.Phase != "ready")
                 throw new CoreProtocolException(CoreError.InvalidResponse);
 
             await client.GetCapabilitiesAsync(lifetime);
-            var snapshot = await client.ListMonitorsAsync(lifetime);
-            coreMonitors = snapshot.Monitors;
-            RefreshMonitorLabels();
+            if (simulation)
+            {
+                coreMonitors = (await client.ListMonitorsAsync(lifetime)).Monitors;
+            }
+            else
+            {
+                var snapshot = await client.GetDesktopSnapshotAsync(lifetime);
+                coreMonitors = snapshot.Monitors;
+                coreTaskbars = snapshot.Taskbars;
+                autoHide = snapshot.AutoHide;
+            }
+
             Connected = true;
+            RefreshMonitorLabels();
             WriteEvent("connection_ready");
         }
         catch (CoreProtocolException exception)
         {
             Connected = false;
             coreMonitors = [];
+            coreTaskbars = [];
+            autoHide = null;
             RefreshMonitorLabels();
             WriteEvent("connection_failed", exception.Code.ToString(), exception.InnerException?.GetType().Name);
         }
@@ -561,8 +586,22 @@ internal sealed partial class StudioViewModel : ObservableObject
         {
             connecting = false;
             OnPropertyChanged(nameof(Connected));
+            OnPropertyChanged(nameof(IsLiveDesktop));
             OnPropertyChanged(nameof(Status));
+            OnPropertyChanged(nameof(AutoHideStatus));
         }
+    }
+
+    private string TaskbarDescription(string monitorId)
+    {
+        if (!IsLiveDesktop || monitorId == "local")
+            return "";
+
+        var panel = coreTaskbars.FirstOrDefault(value => value.MonitorId == monitorId);
+        return panel is null
+            ? text["TaskbarUnknown"]
+            : string.Format(CultureInfo.CurrentCulture, text[panel.Role == "primary" ? "PrimaryTaskbar" : "SecondaryTaskbar"],
+                panel.Dpi / 96d);
     }
 
     private void RefreshMonitorLabels()
@@ -673,6 +712,7 @@ internal sealed partial class StudioViewModel : ObservableObject
         OnPropertyChanged(nameof(Theme));
         OnPropertyChanged(nameof(Family));
         OnPropertyChanged(nameof(Status));
+        OnPropertyChanged(nameof(AutoHideStatus));
         OnPropertyChanged(nameof(PageTitle));
         OnPropertyChanged(nameof(PresetFamily));
         UpdateHistoryCommands();

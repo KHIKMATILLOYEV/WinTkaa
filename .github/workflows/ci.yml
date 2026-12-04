@@ -96,30 +96,32 @@ jobs:
           Copy-Item -LiteralPath (Join-Path $toolkit 'License.md') -Destination (Join-Path $studio 'LICENSE.CommunityToolkit.Mvvm.md')
           Copy-Item -LiteralPath (Join-Path $toolkit 'ThirdPartyNotices.txt') -Destination (Join-Path $studio 'ThirdPartyNotices.CommunityToolkit.Mvvm.txt')
           @(
-            'WinTkaa Studio preview for Windows x64'
+            'WinTkaa Studio desktop preview for Windows x64'
             'Extract the entire folder and start WinTkaa.exe.'
-            'Editor changes are rendered in the preview. Core runs in simulation mode.'
+            'Studio reads Windows displays and taskbars. Edits affect its preview.'
             "Source: $env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/tree/$env:GITHUB_SHA"
           ) | Set-Content -LiteralPath (Join-Path $studio 'README.txt') -Encoding Ascii
           $env:WINTKAA_STUDIO_CAPTURE_DIR = ''
           $launchDir = New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP ('WinTkaa Studio ' + [char]0x0422))
           Copy-Item -Path (Join-Path $studio '*') -Destination $launchDir.FullName -Recurse
-          $start = [Diagnostics.ProcessStartInfo]::new((Join-Path $launchDir.FullName 'WinTkaa.exe'), '--smoke-test')
-          $start.UseShellExecute = $false
-          $start.CreateNoWindow = $true
-          $start.RedirectStandardError = $true
-          $process = [Diagnostics.Process]::Start($start)
-          try {
-            $diagnostics = $process.StandardError.ReadToEndAsync()
-            if (-not $process.WaitForExit(45000)) {
-              if (-not $process.HasExited) { $process.Kill() }
-              throw 'Standalone Studio smoke timed out.'
+          foreach ($check in @('--smoke-test', '--desktop-smoke-test')) {
+            $start = [Diagnostics.ProcessStartInfo]::new((Join-Path $launchDir.FullName 'WinTkaa.exe'), $check)
+            $start.UseShellExecute = $false
+            $start.CreateNoWindow = $true
+            $start.RedirectStandardError = $true
+            $process = [Diagnostics.Process]::Start($start)
+            try {
+              $diagnostics = $process.StandardError.ReadToEndAsync()
+              if (-not $process.WaitForExit(45000)) {
+                if (-not $process.HasExited) { $process.Kill() }
+                throw "Standalone Studio $check timed out."
+              }
+              $log = $diagnostics.GetAwaiter().GetResult()
+              if ($log) { Write-Host $log.TrimEnd() }
+              if ($process.ExitCode -ne 0) { throw "Standalone Studio $check failed ($($process.ExitCode))." }
             }
-            $log = $diagnostics.GetAwaiter().GetResult()
-            if ($log) { Write-Host $log.TrimEnd() }
-            if ($process.ExitCode -ne 0) { throw "Standalone Studio smoke failed ($($process.ExitCode))." }
+            finally { $process.Dispose() }
           }
-          finally { $process.Dispose() }
       - name: Run normal Studio startup and shutdown
         if: matrix.configuration == 'Release'
         run: |
@@ -147,6 +149,6 @@ jobs:
         if: matrix.configuration == 'Release'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: WinTkaa-Studio-Preview-Windows-x64
+          name: WinTkaa-Studio-Desktop-Windows-x64
           path: out/studio-preview/
           if-no-files-found: error
