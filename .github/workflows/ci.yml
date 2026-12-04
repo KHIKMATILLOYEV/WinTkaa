@@ -86,7 +86,9 @@ jobs:
             "Source: $env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/tree/$env:GITHUB_SHA"
           ) | Set-Content -LiteralPath (Join-Path $studio 'README.txt') -Encoding Ascii
           $env:WINTKAA_STUDIO_CAPTURE_DIR = ''
-          $start = [Diagnostics.ProcessStartInfo]::new((Join-Path $studio 'WinTkaa.exe'), '--smoke-test')
+          $launchDir = New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP ('WinTkaa Studio ' + [char]0x0422))
+          Copy-Item -Path (Join-Path $studio '*') -Destination $launchDir.FullName -Recurse
+          $start = [Diagnostics.ProcessStartInfo]::new((Join-Path $launchDir.FullName 'WinTkaa.exe'), '--smoke-test')
           $start.UseShellExecute = $false
           $start.CreateNoWindow = $true
           $start.RedirectStandardError = $true

@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-only
 using System.IO;
 using System.Windows;
+using System.Windows.Input;
 using Microsoft.Win32;
 
 namespace WinTkaa.Studio;
 
 public partial class MainWindow : Window
 {
+    public static RoutedCommand ManagePresetCommand { get; } = new();
+
     private static readonly DependencyPropertyKey CompactNavigationPropertyKey =
         DependencyProperty.RegisterReadOnly(nameof(CompactNavigation), typeof(bool), typeof(MainWindow),
             new PropertyMetadata(false));
@@ -14,13 +17,25 @@ public partial class MainWindow : Window
     public static readonly DependencyProperty CompactNavigationProperty =
         CompactNavigationPropertyKey.DependencyProperty;
 
+    private static readonly DependencyPropertyKey CompactHeightPropertyKey =
+        DependencyProperty.RegisterReadOnly(nameof(CompactHeight), typeof(bool), typeof(MainWindow),
+            new PropertyMetadata(false));
+
+    public static readonly DependencyProperty CompactHeightProperty =
+        CompactHeightPropertyKey.DependencyProperty;
+
     public MainWindow()
     {
         InitializeComponent();
-        SizeChanged += (_, change) => SetValue(CompactNavigationPropertyKey, change.NewSize.Width < 1010);
+        SizeChanged += (_, change) =>
+        {
+            SetValue(CompactNavigationPropertyKey, change.NewSize.Width < 1010);
+            SetValue(CompactHeightPropertyKey, change.NewSize.Height < 600);
+        };
     }
 
     public bool CompactNavigation => (bool)GetValue(CompactNavigationProperty);
+    public bool CompactHeight => (bool)GetValue(CompactHeightProperty);
 
     private void MinimizeWindow(object sender, RoutedEventArgs args) => SystemCommands.MinimizeWindow(this);
 
@@ -42,6 +57,22 @@ public partial class MainWindow : Window
         var dialog = new SavePresetWindow { Owner = this, DataContext = viewModel };
         if (dialog.ShowDialog() == true)
             viewModel.AddPreset(dialog.PresetName, viewModel.EditableDesign);
+    }
+
+    private void ManagePreset(object sender, ExecutedRoutedEventArgs args)
+    {
+        if (DataContext is not StudioViewModel viewModel || args.Parameter is not PresetCard { IsCustom: true } card)
+            return;
+
+        var dialog = new SavePresetWindow { Owner = this, DataContext = viewModel, Title = viewModel.Text["ManagePreset"] };
+        dialog.EnableManagement(card.Name);
+        if (dialog.ShowDialog() != true)
+            return;
+
+        if (dialog.DeleteRequested)
+            viewModel.DeletePreset(card.Preset.Id);
+        else
+            viewModel.RenamePreset(card.Preset.Id, dialog.PresetName);
     }
 
     private void ImportPreset(object sender, RoutedEventArgs args)

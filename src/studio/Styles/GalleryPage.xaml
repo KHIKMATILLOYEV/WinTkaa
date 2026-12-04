@@ -55,24 +55,31 @@
                                     <StackPanel>
                                         <local:PreviewSurface Height="123" Design="{Binding Design}" Thumbnail="True" />
                                         <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold"
-                                                   Margin="1,10,39,0" TextTrimming="CharacterEllipsis" />
+                                                   Margin="1,10,75,0" TextTrimming="CharacterEllipsis" />
                                         <TextBlock Text="{Binding Category}" FontSize="12" Style="{StaticResource MutedText}"
                                                    Margin="1,4,39,0" TextTrimming="CharacterEllipsis" />
                                     </StackPanel>
                                 </Button>
-                                <Button Content="{Binding Star}" FontSize="18" Width="34" MinHeight="34"
-                                        Margin="0,0,10,10" VerticalAlignment="Bottom" HorizontalAlignment="Right"
-                                        Padding="0" Foreground="{DynamicResource AccentBrush}"
-                                        Command="{Binding DataContext.ToggleFavoriteCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                        CommandParameter="{Binding}"
-                                        ToolTip="{Binding DataContext.Text[FavoritePreset], RelativeSource={RelativeSource AncestorType=Window}}">
+                                <StackPanel Margin="0,0,10,10" VerticalAlignment="Bottom" HorizontalAlignment="Right"
+                                            Orientation="Horizontal">
+                                    <Button Content="…" FontSize="16" Width="32" MinHeight="34" Margin="0,0,4,0" Padding="0"
+                                            Command="{x:Static local:MainWindow.ManagePresetCommand}" CommandParameter="{Binding}"
+                                            Visibility="{Binding IsCustom, Converter={StaticResource Visible}}"
+                                            ToolTip="{Binding DataContext.Text[ManagePreset], RelativeSource={RelativeSource AncestorType=Window}}"
+                                            AutomationProperties.Name="{Binding DataContext.Text[ManagePreset], RelativeSource={RelativeSource AncestorType=Window}}" />
+                                    <Button Content="{Binding Star}" FontSize="18" Width="34" MinHeight="34"
+                                            Padding="0" Foreground="{DynamicResource AccentBrush}"
+                                            Command="{Binding DataContext.ToggleFavoriteCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                            CommandParameter="{Binding}"
+                                            ToolTip="{Binding DataContext.Text[FavoritePreset], RelativeSource={RelativeSource AncestorType=Window}}">
                                     <AutomationProperties.Name>
-                                        <MultiBinding StringFormat="{}{0} · {1}">
-                                            <Binding Path="DataContext.Text[FavoritePreset]" RelativeSource="{RelativeSource AncestorType=Window}" />
-                                            <Binding Path="Name" />
-                                        </MultiBinding>
+                                            <MultiBinding StringFormat="{}{0} · {1}">
+                                                <Binding Path="DataContext.Text[FavoritePreset]" RelativeSource="{RelativeSource AncestorType=Window}" />
+                                                <Binding Path="Name" />
+                                            </MultiBinding>
                                     </AutomationProperties.Name>
-                                </Button>
+                                    </Button>
+                                </StackPanel>
                             </Grid>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>

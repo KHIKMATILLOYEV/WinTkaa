@@ -8,10 +8,11 @@ namespace WinTkaa.Studio;
 
 internal static class StudioPreviewImage
 {
-    public static void WriteDesktop(string path, PreviewDesign design, PreviewBackdrop backdrop)
+    public static void WriteDesktop(string path, PreviewDesign design, PreviewBackdrop backdrop) =>
+        WritePng(path, RenderDesktop(design, backdrop, 1920, 1080));
+
+    public static BitmapSource RenderDesktop(PreviewDesign design, PreviewBackdrop backdrop, int width, int height)
     {
-        const int width = 1920;
-        const int height = 1080;
         var art = new DrawingVisual();
         using (var context = art.RenderOpen())
         {
@@ -19,7 +20,7 @@ internal static class StudioPreviewImage
             DesktopArt.Draw(context, design, backdrop, thumbnail: false);
             context.Pop();
         }
-        WritePng(path, art, width, height, 96);
+        return Render(art, width, height, 96);
     }
 
     public static void WriteView(string path, FrameworkElement root, double scale = 1)
@@ -27,14 +28,21 @@ internal static class StudioPreviewImage
         if (root.ActualWidth <= 0 || root.ActualHeight <= 0)
             throw new InvalidOperationException("Studio preview has not been arranged.");
 
-        WritePng(path, root, (int)Math.Ceiling(root.ActualWidth * scale),
+        var bitmap = Render(root, (int)Math.Ceiling(root.ActualWidth * scale),
             (int)Math.Ceiling(root.ActualHeight * scale), 96 * scale);
+        WritePng(path, bitmap);
     }
 
-    private static void WritePng(string path, Visual visual, int width, int height, double dpi)
+    private static BitmapSource Render(Visual visual, int width, int height, double dpi)
     {
         var bitmap = new RenderTargetBitmap(width, height, dpi, dpi, PixelFormats.Pbgra32);
         bitmap.Render(visual);
+        bitmap.Freeze();
+        return bitmap;
+    }
+
+    private static void WritePng(string path, BitmapSource bitmap)
+    {
         var png = new PngBitmapEncoder();
         png.Frames.Add(BitmapFrame.Create(bitmap));
 

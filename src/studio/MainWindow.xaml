@@ -12,6 +12,9 @@
         <shell:WindowChrome GlassFrameThickness="0" CornerRadius="0"
                             ResizeBorderThickness="7" CaptionHeight="56" />
     </shell:WindowChrome.WindowChrome>
+    <Window.CommandBindings>
+        <CommandBinding Command="{x:Static local:MainWindow.ManagePresetCommand}" Executed="ManagePreset" />
+    </Window.CommandBindings>
     <Window.InputBindings>
         <KeyBinding Modifiers="Control" Key="D1" Command="{Binding NavigateCommand}" CommandParameter="{x:Static local:StudioPage.Editor}" />
         <KeyBinding Modifiers="Control" Key="D2" Command="{Binding NavigateCommand}" CommandParameter="{x:Static local:StudioPage.Gallery}" />
@@ -207,7 +210,17 @@
                 </DockPanel>
             </Border>
 
-            <Grid Grid.Column="1" Margin="25,24,25,24">
+            <Grid Grid.Column="1">
+                <Grid.Style>
+                    <Style TargetType="Grid">
+                        <Setter Property="Margin" Value="25,24,25,24" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding CompactHeight, ElementName=StudioWindow}" Value="True">
+                                <Setter Property="Margin" Value="22,14,22,14" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Grid.Style>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
@@ -218,9 +231,12 @@
                                 Visibility="{Binding IsDisplays, Converter={StaticResource Visible}}" />
                         <Button Content="{Binding Text[ImportPreset]}" Click="ImportPreset"
                                 Visibility="{Binding IsGallery, Converter={StaticResource Visible}}" />
-                        <Button Content="{Binding Text[TakeSnapshot]}" Click="SaveSnapshot" Margin="0,0,7,0"
-                                ToolTip="{Binding Text[SnapshotTitle]}"
-                                Visibility="{Binding IsEditor, Converter={StaticResource Visible}}" />
+                        <Button Click="SaveSnapshot" Margin="0,0,7,0" Width="36" Padding="0"
+                                ToolTip="{Binding Text[SnapshotTitle]}" AutomationProperties.Name="{Binding Text[SnapshotTitle]}"
+                                Visibility="{Binding IsEditor, Converter={StaticResource Visible}}">
+                            <Path Data="M 0,3 L 3,3 L 5,1 L 10,1 L 12,3 L 15,3 L 15,13 L 0,13 Z M 8,5.5 A 2.6,2.6 0 1 1 7.9,5.5"
+                                  Stroke="{DynamicResource TextBrush}" StrokeThickness="1.3" StrokeLineJoin="Round" />
+                        </Button>
                         <Button Content="{Binding Text[ExportPreset]}" Click="ExportPreset" Margin="0,0,7,0"
                                 Visibility="{Binding IsEditor, Converter={StaticResource Visible}}" />
                         <Button Content="{Binding Text[SavePreset]}" Click="SavePreset"

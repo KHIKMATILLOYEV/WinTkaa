@@ -65,8 +65,21 @@
                             <local:MonitorScene3D Grid.Row="1" Design="{Binding SceneDesign}" Backdrop="{Binding Backdrop}"
                                                   Angle="{Binding Rotation, Mode=TwoWay}" Margin="7"
                                                   Visibility="{Binding Use3D, Converter={StaticResource Visible}}" />
-                            <Grid Grid.Row="2" Margin="12,0,12,9"
-                                  Visibility="{Binding ShowDetail, Converter={StaticResource Visible}}">
+                            <Grid Grid.Row="2" Margin="12,0,12,9">
+                                <Grid.Style>
+                                    <Style TargetType="Grid">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                        <Style.Triggers>
+                                            <MultiDataTrigger>
+                                                <MultiDataTrigger.Conditions>
+                                                    <Condition Binding="{Binding ShowDetail}" Value="True" />
+                                                    <Condition Binding="{Binding CompactHeight, RelativeSource={RelativeSource AncestorType=Window}}" Value="False" />
+                                                </MultiDataTrigger.Conditions>
+                                                <Setter Property="Visibility" Value="Visible" />
+                                            </MultiDataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Grid.Style>
                                 <Grid.RowDefinitions>
                                     <RowDefinition Height="Auto" />
                                     <RowDefinition Height="53" />
@@ -131,6 +144,15 @@
                         <StackPanel DockPanel.Dock="Top">
                             <Border Background="{DynamicResource RaisedBrush}" BorderBrush="{DynamicResource OutlineBrush}"
                                     BorderThickness="1" CornerRadius="9" Padding="10,7" Margin="0,0,0,12">
+                                <Border.Style>
+                                    <Style TargetType="Border">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding CompactHeight, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Border.Style>
                                 <StackPanel>
                                     <TextBlock Text="{Binding Text[Current]}" Style="{StaticResource SectionLabel}" />
                                     <TextBlock Text="{Binding PresetName}" FontSize="16" FontWeight="SemiBold" Margin="0,3,0,0" />

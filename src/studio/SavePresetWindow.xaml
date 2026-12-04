@@ -10,10 +10,14 @@
         <TextBlock x:Name="ValidationMessage" Text="{Binding Text[InvalidPresetName]}"
                    Foreground="{DynamicResource AccentBrush}" TextWrapping="Wrap"
                    Visibility="Collapsed" Margin="0,7,0,0" />
-        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
-            <Button Content="{Binding Text[Cancel]}" IsCancel="True" Margin="0,0,8,0" />
-            <Button Content="{Binding Text[Save]}" Click="SavePreset" IsDefault="True"
-                    Background="{DynamicResource AccentSurfaceBrush}" BorderBrush="{DynamicResource AccentBrush}" />
-        </StackPanel>
+        <DockPanel Margin="0,16,0,0" LastChildFill="False">
+            <Button x:Name="DeletePresetButton" DockPanel.Dock="Left" Content="{Binding Text[DeletePreset]}"
+                    Click="DeletePreset" Visibility="Collapsed" />
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <Button Content="{Binding Text[Cancel]}" IsCancel="True" Margin="0,0,8,0" />
+                <Button Content="{Binding Text[Save]}" Click="SavePreset" IsDefault="True"
+                        Background="{DynamicResource AccentSurfaceBrush}" BorderBrush="{DynamicResource AccentBrush}" />
+            </StackPanel>
+        </DockPanel>
     </StackPanel>
 </Window>

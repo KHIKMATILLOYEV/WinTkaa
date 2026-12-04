@@ -159,7 +159,8 @@ internal static class StudioSmoke
         window.Width = window.MinWidth;
         window.Height = window.MinHeight;
         await LayoutAsync(window);
-        Require(viewModel.PageTitle == "Taskbar editor" && surface.IsVisible && window.CompactNavigation &&
+        Require(viewModel.PageTitle == "Taskbar editor" && surface.IsVisible && surface.ActualHeight > 140 &&
+                window.CompactNavigation && window.CompactHeight && !detail.IsVisible &&
                 Descendants(window).OfType<TextBlock>().Any(block => block.Text == "Workspace" && !block.IsVisible) &&
                 Descendants(window).OfType<Grid>().Any(grid => grid.Name == "WorkspaceGrid" &&
                     grid.ColumnDefinitions[0].ActualWidth == 72) &&
@@ -167,6 +168,7 @@ internal static class StudioSmoke
             "compact high contrast editor");
         await SaveAsync(window, captures, "Editor-Compact-Contrast.png");
 
+        VerifyZonePixels();
         VerifyPresetFiles(viewModel);
         Trace.WriteLine("PASS Studio editor, display drafts, 2D and 3D, preset gallery, comparison and preferences");
     }
@@ -199,6 +201,30 @@ internal static class StudioSmoke
         var peer = new ButtonAutomationPeer(button);
         ((IInvokeProvider)peer.GetPattern(PatternInterface.Invoke)).Invoke();
         await window.Dispatcher.InvokeAsync(window.UpdateLayout, DispatcherPriority.ApplicationIdle);
+    }
+
+    private static void VerifyZonePixels()
+    {
+        var zones = new PreviewDesign(100, 0, 0, new ZoneAppearance(Colors.Red, 100),
+            new ZoneAppearance(Colors.Lime, 50), new ZoneAppearance(Colors.Blue, 0))
+        { Finish = PreviewFinish.Solid };
+
+        var baseline = zones with { Left = zones.Left with { Opacity = 0 }, Center = zones.Center with { Opacity = 0 } };
+        var mixed = RenderDesktop(zones, PreviewBackdrop.Slate, (int)DesktopArt.Width, (int)DesktopArt.Height);
+        var clear = RenderDesktop(baseline, PreviewBackdrop.Slate, (int)DesktopArt.Width, (int)DesktopArt.Height);
+        Color background = ReadPixel(clear, 410, 600);
+        Color middle = ReadPixel(mixed, 410, 600);
+        Require(ReadPixel(mixed, 160, 600) == Colors.Red &&
+                middle.G > background.G && middle.R < background.R &&
+                ReadPixel(mixed, 900, 600) == ReadPixel(clear, 900, 600),
+            "rendered pixels reflect independent 100%, 50% and 0% zone opacity");
+    }
+
+    private static Color ReadPixel(BitmapSource source, int x, int y)
+    {
+        byte[] pixel = new byte[4];
+        source.CopyPixels(new Int32Rect(x, y, 1, 1), pixel, 4, 0);
+        return Color.FromArgb(pixel[3], pixel[2], pixel[1], pixel[0]);
     }
 
     private static void VerifyPresetFiles(StudioViewModel viewModel)
@@ -239,6 +265,16 @@ internal static class StudioSmoke
             try { StudioPresetFile.Read(path); }
             catch (InvalidDataException) { rejected = true; }
             Require(rejected, "invalid preset rejected");
+
+            string presetId = viewModel.Cards[0].Preset.Id;
+            viewModel.RenamePreset(presetId, "Новый вечер");
+            Require(viewModel.Cards is [{ Name: "Новый вечер" }] &&
+                    viewModel.PresetName == "Новый вечер" && viewModel.EditableDesign == sample,
+                "rename custom preset and keep draft");
+            viewModel.DeletePreset(presetId);
+            Require(viewModel.Cards.Length == 60 && viewModel.EditableDesign == sample &&
+                    viewModel.CreatePreferencesSnapshot().Presets.Length == 0,
+                "delete custom preset and retain its current preview");
         }
         finally
         {
