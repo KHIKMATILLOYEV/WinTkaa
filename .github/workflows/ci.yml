@@ -107,7 +107,9 @@ jobs:
           $launchDir = New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP ('WinTkaa Studio ' + [char]0x0422))
           Copy-Item -Path (Join-Path $studio '*') -Destination $launchDir.FullName -Recurse
           & (Join-Path $launchDir.FullName 'START-WINTKAA-QA.cmd')
-          if ($LASTEXITCODE -notin 0, 2) { throw "Portable WinTkaa QA failed ($LASTEXITCODE)." }
+          $qaResult = $LASTEXITCODE
+          if ($qaResult -notin 0, 2) { throw "Portable WinTkaa QA failed ($qaResult)." }
+          $global:LASTEXITCODE = 0
           $reports = @(Get-ChildItem -LiteralPath $launchDir.FullName -Filter 'WinTkaa-QA-*.json' -File)
           if ($reports.Count -ne 1) { throw 'Expected a single consolidated report.' }
           $report = Get-Content -LiteralPath $reports[0].FullName -Raw -Encoding UTF8 | ConvertFrom-Json

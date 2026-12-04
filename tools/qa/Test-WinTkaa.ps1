@@ -65,9 +65,9 @@ function Test-Studio {
                 ($null -ne $live.autoHide -and $live.autoHide -isnot [bool])) {
                 throw 'Unexpected desktop snapshot.'
             }
-            Add-Check $Id 'pass' @{
-                monitorCount = $live.monitorCount; taskbarCount = $live.taskbarCount; autoHide = $live.autoHide
-            }
+            Add-Check $Id 'pass' @{ monitorCount = $live.monitorCount; taskbarCount = $live.taskbarCount }
+            $settingStatus = if ($null -eq $live.autoHide) { 'review' } else { 'pass' }
+            Add-Check 'windowsAutoHide' $settingStatus @{ observedValue = $live.autoHide }
         } elseif ($diagnostics.Contains('PASS Studio editor, display drafts, 2D and 3D')) {
             Add-Check $Id 'pass' @{ exitCode = 0 }
         } else {
@@ -116,7 +116,9 @@ if ($missing.Count -gt 0) {
         $displayNames = @($displays | ForEach-Object { $_.gdiDevice })
         $primary = @($panels | Where-Object { $_.role -eq 'primary' -and $displayNames -contains $_.monitor })
         $secondary = @($panels | Where-Object { $_.role -eq 'secondary' -and $displayNames -contains $_.monitor })
-        $distinctSecondary = @($secondary | Where-Object { @($primary.monitor) -notcontains $_.monitor })
+        $expectedSecondary = @($displayNames | Where-Object { @($primary.monitor) -notcontains $_ })
+        $matchedSecondary = @($secondary.monitor | Where-Object { $expectedSecondary -contains $_ } | Sort-Object -Unique)
+        $missingSecondary = @($expectedSecondary | Where-Object { $matchedSecondary -notcontains $_ })
         $targetCount = ($displays | Measure-Object -Property physicalTargetCount -Sum).Sum
 
         Add-Check 'm05Report' 'pass' @{ mode = $report.inspection; writeAllowed = $report.writeAllowed }
@@ -128,14 +130,14 @@ if ($missing.Count -gt 0) {
         $panelStatus = if ($primary.Count -eq 1) { 'pass' } else { 'review' }
         Add-Check 'primaryTaskbar' $panelStatus @{ matchedPanels = $primary.Count; shellStatus = $report.shellStatus }
 
-        $secondaryStatus = if ($displays.Count -gt 1 -and $primary.Count -eq 1 -and $distinctSecondary.Count -gt 0) {
+        $secondaryStatus = if ($displays.Count -gt 1 -and $primary.Count -eq 1 -and $missingSecondary.Count -eq 0) {
             'pass'
         } else { 'review' }
         $secondaryReason = if ($displays.Count -le 1) { 'requiresExtendedDesktop' }
-            elseif ($secondaryStatus -eq 'pass') { 'separateDisplayMatched' }
+            elseif ($secondaryStatus -eq 'pass') { 'allAdditionalDisplaysMatched' }
             else { 'secondaryTaskbarNotMatched' }
         Add-Check 'secondaryTaskbar' $secondaryStatus @{
-            matchedPanels = $distinctSecondary.Count; reason = $secondaryReason
+            matchedSources = $matchedSecondary; missingSources = $missingSecondary; reason = $secondaryReason
         }
 
         $available = @($panels | Where-Object { $_.accessibilityStatus -eq 'available' })
