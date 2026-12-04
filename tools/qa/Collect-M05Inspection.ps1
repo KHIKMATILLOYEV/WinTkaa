@@ -2,12 +2,23 @@
 #requires -Version 5.1
 [CmdletBinding()]
 param(
-    [string]$CorePath = (Join-Path $PSScriptRoot 'WinTkaa.Core.exe'),
-    [string]$OutputPath = (Join-Path $PSScriptRoot ('WinTkaa-M05-Inspection-{0:yyyyMMdd-HHmmss}.json' -f (Get-Date)))
+    [string]$CorePath,
+    [string]$OutputPath
 )
 
 $ErrorActionPreference = 'Stop'
+$scriptDirectory = [IO.Path]::GetDirectoryName($MyInvocation.MyCommand.Path)
+if (-not $CorePath) {
+    if (-not $scriptDirectory) {
+        throw 'Run START-M05-QA.cmd from the extracted package or pass -CorePath.'
+    }
+    $CorePath = Join-Path $scriptDirectory 'WinTkaa.Core.exe'
+}
 $core = (Get-Item -LiteralPath $CorePath).FullName
+if (-not $OutputPath) {
+    $reportDirectory = if ($scriptDirectory) { $scriptDirectory } else { [IO.Path]::GetDirectoryName($core) }
+    $OutputPath = Join-Path $reportDirectory ('WinTkaa-M05-Inspection-{0:yyyyMMdd-HHmmss}.json' -f (Get-Date))
+}
 $utf8 = [Text.UTF8Encoding]::new($false)
 $start = [Diagnostics.ProcessStartInfo]::new($core, '--inspect-taskbars')
 $start.UseShellExecute = $false

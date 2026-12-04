@@ -42,9 +42,13 @@ jobs:
           Copy-Item -LiteralPath .\out\native\windows-x64\_deps\nlohmann_json-src\LICENSE.MIT -Destination (Join-Path $package.FullName 'LICENSE.nlohmann-json.txt')
           Copy-Item -LiteralPath .\tools\qa\Collect-M05Inspection.ps1 -Destination $package.FullName
           Get-Content -LiteralPath .\tools\qa\START-M05-QA.cmd | Set-Content -LiteralPath (Join-Path $package.FullName 'START-M05-QA.cmd') -Encoding Ascii
-          $reportPath = Join-Path $env:RUNNER_TEMP 'WinTkaa-M05-CI.json'
-          & (Join-Path $package.FullName 'Collect-M05Inspection.ps1') -OutputPath $reportPath
-          $report = Get-Content -LiteralPath $reportPath -Raw -Encoding UTF8 | ConvertFrom-Json
+          $launchCheck = New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP 'WinTkaa M05 launch check')
+          Copy-Item -Path .\out\windows-qa\* -Destination $launchCheck.FullName
+          & (Join-Path $launchCheck.FullName 'START-M05-QA.cmd')
+          if ($LASTEXITCODE -ne 0) { throw "M05 QA launcher failed ($LASTEXITCODE)." }
+          $reports = @(Get-ChildItem -LiteralPath $launchCheck.FullName -File -Filter 'WinTkaa-M05-Inspection-*.json')
+          if ($reports.Count -ne 1) { throw 'M05 QA launcher must create one report beside the EXE.' }
+          $report = Get-Content -LiteralPath $reports[0].FullName -Raw -Encoding UTF8 | ConvertFrom-Json
           if ($report.schemaVersion -ne 1 -or $report.report.writeAllowed) { throw 'Unexpected M05 QA report.' }
           "Source: $env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/tree/$env:GITHUB_SHA" | Set-Content -LiteralPath (Join-Path $package.FullName 'SOURCE.txt') -Encoding Ascii
       - name: Upload Windows x64 Core for acceptance testing
