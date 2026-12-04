@@ -184,6 +184,13 @@
                                                         </Grid.ColumnDefinitions>
                                                         <TextBlock Text="{Binding Label}" FontWeight="SemiBold" VerticalAlignment="Center" />
                                                         <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                                            <ToggleButton x:Name="ZoneIcons" Width="27" Height="27" MinHeight="27" Padding="4"
+                                                                          Margin="0,0,5,0" IsChecked="{Binding ShowIcons}"
+                                                                          ToolTip="{Binding DataContext.Text[ZoneIcons], RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                          AutomationProperties.Name="{Binding DataContext.Text[ZoneIcons], RelativeSource={RelativeSource AncestorType=Window}}">
+                                                                <Path Data="M 0,5 Q 7,-3 14,5 Q 7,13 0,5 Z M 9,5 A 2,2 0 1 1 5,5 A 2,2 0 1 1 9,5"
+                                                                      Stroke="{DynamicResource TextBrush}" StrokeThickness="1.2" />
+                                                            </ToggleButton>
                                                             <ToggleButton x:Name="TintPicker" Width="27" Height="27" MinHeight="27" Padding="4"
                                                                           Margin="0,0,5,0" IsChecked="{Binding IsTintPickerOpen}"
                                                                           AutomationProperties.Name="{Binding DataContext.Text[Tint], RelativeSource={RelativeSource AncestorType=Window}}">

@@ -6,16 +6,16 @@ using System.Windows.Media;
 
 namespace WinTkaa.Studio;
 
-internal sealed record SavedZone(int Rgb, double Opacity)
+internal sealed record SavedZone(int Rgb, double Opacity, bool ShowIcons = true)
 {
     [JsonIgnore]
     public bool IsValid => Rgb is >= 0 and <= 0xFFFFFF && Opacity is >= 0 and <= 100;
 
     public static SavedZone From(ZoneAppearance zone) => new(
-        zone.Color.R << 16 | zone.Color.G << 8 | zone.Color.B, zone.Opacity);
+        zone.Color.R << 16 | zone.Color.G << 8 | zone.Color.B, zone.Opacity, zone.ShowIcons);
 
     public ZoneAppearance ToAppearance() =>
-        new(Color.FromRgb((byte)(Rgb >> 16), (byte)(Rgb >> 8), (byte)Rgb), Opacity);
+        new(Color.FromRgb((byte)(Rgb >> 16), (byte)(Rgb >> 8), (byte)Rgb), Opacity) { ShowIcons = ShowIcons };
 }
 
 internal sealed record SavedDesign(double Width, double Height, double Radius, double Gap,

@@ -249,7 +249,7 @@ internal sealed class StudioViewModel : ObservableObject
     public StudioChoice<PreviewLayout>[] Layouts => Enum.GetValues<PreviewLayout>()
         .Select(value => new StudioChoice<PreviewLayout>(value, text[value.ToString()])).ToArray();
     public StudioChoice<PreviewFinish>[] Materials => Enum.GetValues<PreviewFinish>()
-        .Select(value => new StudioChoice<PreviewFinish>(value, text[value.ToString()])).ToArray();
+        .Select(value => new StudioChoice<PreviewFinish>(value, text[value == PreviewFinish.Adaptive ? "AdaptiveMaterial" : value.ToString()])).ToArray();
     public StudioChoice<StudioLanguage>[] Languages { get; } =
     [
         new(StudioLanguage.Russian, "Русский"),

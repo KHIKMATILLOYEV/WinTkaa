@@ -46,6 +46,11 @@ internal static class StudioSmoke
         var detail = Descendants(window).OfType<PreviewSurface>().Single(view => view.IsVisible && view.Detail);
         SetOpacity(window, viewModel.Zones[0], 0);
         SetOpacity(window, viewModel.Zones[1], 45);
+        var iconsButton = Descendants(window).OfType<ToggleButton>().Single(control =>
+            control.IsVisible && control.Name == "ZoneIcons" && ReferenceEquals(control.DataContext, viewModel.Zones[0]));
+        ((IToggleProvider)new ToggleButtonAutomationPeer(iconsButton).GetPattern(PatternInterface.Toggle)).Toggle();
+        Require(surface.Design is { Left.ShowIcons: false, Center.ShowIcons: true, Right.ShowIcons: true },
+            "individual icon visibility controls");
         viewModel.Zones[2].Opacity = 100;
         viewModel.Zones[1].Tint = "#4EA2C7";
         viewModel.Width = 73;
@@ -250,6 +255,15 @@ internal static class StudioSmoke
                 middle.G > background.G && middle.R < background.R &&
                 ReadPixel(mixed, 900, 600) == ReadPixel(clear, 900, 600),
             "rendered pixels reflect independent 100%, 50% and 0% zone opacity");
+        var withoutIcons = zones with { Left = zones.Left with { ShowIcons = false } };
+        var hidden = RenderDesktop(withoutIcons, PreviewBackdrop.Slate, 1120, 630);
+        Require(ReadPixel(hidden, 25, 600) == Colors.Red && ReadPixel(mixed, 25, 600) != Colors.Red,
+            "zone icons can be hidden separately from the material");
+
+        var adaptive = zones with { Finish = PreviewFinish.Adaptive };
+        var dusk = RenderDesktop(adaptive, PreviewBackdrop.Dusk, 1120, 630);
+        var day = RenderDesktop(adaptive, PreviewBackdrop.Daylight, 1120, 630);
+        Require(ReadPixel(dusk, 160, 600) != ReadPixel(day, 160, 600), "adaptive material responds to backdrop");
     }
 
     private static Color ReadPixel(BitmapSource source, int x, int y)
@@ -278,7 +292,13 @@ internal static class StudioSmoke
                 Require(png.Frames is [{ PixelWidth: 1080, PixelHeight: 1920 }], "portrait preview export");
             }
 
-            var sample = viewModel.EditableDesign with { Finish = PreviewFinish.Glass, Height = 68, Layout = PreviewLayout.WideRight };
+            var sample = viewModel.EditableDesign with
+            {
+                Finish = PreviewFinish.Glass,
+                Height = 68,
+                Layout = PreviewLayout.WideRight,
+                Left = viewModel.EditableDesign.Left with { ShowIcons = false }
+            };
             const string name = "Вечер / Oqshom";
             string path = Path.Combine(temporary.FullName, "edited.wintkaa.json");
             StudioPresetFile.Write(path, name, sample);

@@ -3,12 +3,15 @@ using System.Windows.Media;
 
 namespace WinTkaa.Studio;
 
-public enum PreviewFinish { Matte, Glass, Gradient, Metallic, Solid }
+public enum PreviewFinish { Matte, Glass, Gradient, Metallic, Solid, Adaptive }
 public enum PreviewBackdrop { Dusk, Daylight, Slate }
 public enum PreviewLayout { Balanced, WideCenter, WideLeft, WideRight }
 public enum PreviewAspect { MatchDisplay, Landscape, Ultrawide, Portrait }
 
-public sealed record ZoneAppearance(Color Color, double Opacity);
+public sealed record ZoneAppearance(Color Color, double Opacity)
+{
+    public bool ShowIcons { get; init; } = true;
+}
 
 public sealed record PreviewDesign(double Width, double Radius, double Gap,
     ZoneAppearance Left, ZoneAppearance Center, ZoneAppearance Right)
@@ -113,6 +116,7 @@ internal static class PreviewCatalog
                 "Aurora" => PreviewFinish.Gradient,
                 "Metallic" => PreviewFinish.Metallic,
                 "Accessibility" => PreviewFinish.Solid,
+                "Adaptive" => PreviewFinish.Adaptive,
                 _ => PreviewFinish.Matte
             }
         });

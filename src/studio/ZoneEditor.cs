@@ -53,6 +53,7 @@ internal sealed class ZoneEditor : ObservableObject
             if (SetProperty(ref appearance, value))
             {
                 OnPropertyChanged(nameof(Opacity));
+                OnPropertyChanged(nameof(ShowIcons));
                 OnPropertyChanged(nameof(Tint));
                 OnPropertyChanged(nameof(Swatch));
             }
@@ -70,6 +71,18 @@ internal sealed class ZoneEditor : ObservableObject
                 Appearance = updated;
                 changed(Key + nameof(Opacity));
             }
+        }
+    }
+
+    public bool ShowIcons
+    {
+        get => appearance.ShowIcons;
+        set
+        {
+            if (value == appearance.ShowIcons)
+                return;
+            Appearance = appearance with { ShowIcons = value };
+            changed(Key + nameof(ShowIcons));
         }
     }
 
