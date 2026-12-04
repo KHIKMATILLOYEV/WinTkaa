@@ -70,14 +70,15 @@ HRESULT prepare_cache(IUIAutomation2& automation, ComPtr<IUIAutomationCacheReque
     return result;
 }
 
-json describe_child(IUIAutomationElement& node)
+json describe_child(IUIAutomationElement& node, bool& incomplete)
 {
     CONTROLTYPEID control_type = 0;
     BSTR id = nullptr;
     BSTR type = nullptr;
-    node.get_CachedControlType(&control_type);
-    node.get_CachedAutomationId(&id);
-    node.get_CachedClassName(&type);
+    const HRESULT control_status = node.get_CachedControlType(&control_type);
+    const HRESULT id_status = node.get_CachedAutomationId(&id);
+    const HRESULT type_status = node.get_CachedClassName(&type);
+    incomplete = incomplete || FAILED(control_status) || FAILED(id_status) || FAILED(type_status);
     const std::unique_ptr<wchar_t, decltype(&SysFreeString)> id_owner(id, SysFreeString);
     const std::unique_ptr<wchar_t, decltype(&SysFreeString)> type_owner(type, SysFreeString);
     return {{"controlType", control_type},
@@ -115,7 +116,7 @@ void inspect_panel(json& panel, HWND window, DWORD explorer, IUIAutomation2& aut
     {
         ComPtr<IUIAutomationElement> node;
         if (SUCCEEDED(children->GetElement(index, node.GetAddressOf())))
-            nodes.push_back(describe_child(*node.Get()));
+            nodes.push_back(describe_child(*node.Get(), incomplete));
         else
             incomplete = true;
     }
