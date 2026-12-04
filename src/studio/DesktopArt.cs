@@ -5,6 +5,25 @@ using System.Windows.Media;
 
 namespace WinTkaa.Studio;
 
+internal readonly record struct PanelBounds(Rect Left, Rect Center, Rect Right)
+{
+    public Rect For(PreviewZone zone) => zone switch
+    {
+        PreviewZone.Left => Left,
+        PreviewZone.Center => Center,
+        _ => Right
+    };
+
+    public PreviewZone? At(Point point)
+    {
+        if (Left.Contains(point))
+            return PreviewZone.Left;
+        if (Center.Contains(point))
+            return PreviewZone.Center;
+        return Right.Contains(point) ? PreviewZone.Right : null;
+    }
+}
+
 internal static class DesktopArt
 {
     internal const double Width = 1120;
@@ -31,11 +50,16 @@ internal static class DesktopArt
     private static readonly Brush[] AppColors =
         [Brush(0xCAE3DB), Brush(0xC9CEE2), Brush(0xD7C8EA), Brush(0xE5C69F), Brush(0xBDDCDF)];
 
-    internal static DrawingBrush Texture(PreviewDesign design, PreviewBackdrop backdrop, double aspect)
+    internal static DrawingBrush Texture(PreviewDesign design, PreviewBackdrop backdrop, double aspect,
+        PreviewZone? focusedZone, Brush outline)
     {
         var art = new DrawingGroup();
         using (DrawingContext context = art.Open())
+        {
             Draw(context, design, backdrop, thumbnail: false, aspect);
+            if (focusedZone is { } zone)
+                DrawFocus(context, design, zone, aspect, outline, 6);
+        }
         var texture = new DrawingBrush(art)
         {
             ViewboxUnits = BrushMappingMode.Absolute,
@@ -65,28 +89,7 @@ internal static class DesktopArt
             context.Pop();
         }
 
-        double panelWidth = width * design.Width / 100;
-        double leftEdge = (width - panelWidth) / 2;
-        double useGap = design.Gap * iconScale * (thumbnail ? 1.3 : 1.8);
-        (double leftWeight, double centerWeight) = design.Layout switch
-        {
-            PreviewLayout.WideCenter => (0.16, 0.68),
-            PreviewLayout.WideLeft => (0.42, 0.40),
-            PreviewLayout.WideRight => (0.18, 0.40),
-            _ => (0.27, 0.46)
-        };
-        double zonedWidth = panelWidth - 2 * useGap;
-        double leftWidth = zonedWidth * leftWeight;
-        double centerWidth = zonedWidth * centerWeight;
-        double rightWidth = zonedWidth - leftWidth - centerWidth;
-        double panelHeight = design.Height * Math.Max(0.52, iconScale) * (thumbnail ? 2.1 : 1);
-        double bottom = thumbnail ? 122 : design.Width >= 99 && design.Radius < 3 ? 0 : 16;
-        double y = Height - bottom - panelHeight;
-
-        var left = new Rect(leftEdge, y, leftWidth, panelHeight);
-        var center = new Rect(left.Right + useGap, y, centerWidth, panelHeight);
-        var right = new Rect(center.Right + useGap, y, rightWidth, panelHeight);
-
+        var (left, center, right) = Layout(design, thumbnail, aspect);
         DrawZone(context, left, design.Left, design.Radius * iconScale, design.Finish, backdrop);
         DrawZone(context, center, design.Center, design.Radius * iconScale, design.Finish, backdrop);
         DrawZone(context, right, design.Right, design.Radius * iconScale, design.Finish, backdrop);
@@ -150,6 +153,43 @@ internal static class DesktopArt
             context.Pop();
             context.Pop();
         }
+    }
+
+    internal static PanelBounds Layout(PreviewDesign design, bool thumbnail, double aspect)
+    {
+        double width = CanvasWidth(aspect);
+        double iconScale = Math.Min(1, width / Width);
+        double panelWidth = width * design.Width / 100;
+        double leftEdge = (width - panelWidth) / 2;
+        double useGap = design.Gap * iconScale * (thumbnail ? 1.3 : 1.8);
+        (double leftWeight, double centerWeight) = design.Layout switch
+        {
+            PreviewLayout.WideCenter => (0.16, 0.68),
+            PreviewLayout.WideLeft => (0.42, 0.40),
+            PreviewLayout.WideRight => (0.18, 0.40),
+            _ => (0.27, 0.46)
+        };
+        double zonedWidth = panelWidth - 2 * useGap;
+        double leftWidth = zonedWidth * leftWeight;
+        double centerWidth = zonedWidth * centerWeight;
+        double rightWidth = zonedWidth - leftWidth - centerWidth;
+        double panelHeight = design.Height * Math.Max(0.52, iconScale) * (thumbnail ? 2.1 : 1);
+        double bottom = thumbnail ? 122 : design.Width >= 99 && design.Radius < 3 ? 0 : 16;
+        double y = Height - bottom - panelHeight;
+
+        var left = new Rect(leftEdge, y, leftWidth, panelHeight);
+        var center = new Rect(left.Right + useGap, y, centerWidth, panelHeight);
+        var right = new Rect(center.Right + useGap, y, rightWidth, panelHeight);
+        return new PanelBounds(left, center, right);
+
+    }
+
+    internal static void DrawFocus(DrawingContext context, PreviewDesign design,
+        PreviewZone zone, double aspect, Brush outline, double stroke)
+    {
+        var bounds = Layout(design, thumbnail: false, aspect).For(zone);
+        double radius = Math.Min(design.Radius * Math.Min(1, CanvasWidth(aspect) / Width), bounds.Height / 2);
+        context.DrawRoundedRectangle(null, new Pen(outline, stroke), bounds, radius, radius);
     }
 
     private static void DrawZone(DrawingContext context, Rect bounds, ZoneAppearance zone, double radius,

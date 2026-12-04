@@ -61,8 +61,10 @@
                             </Grid>
 
                             <local:PreviewSurface Grid.Row="1" Design="{Binding SceneDesign}" Backdrop="{Binding Backdrop}" AspectRatio="{Binding RenderAspect}"
+                                                  FocusedZone="{Binding FocusedZone}" SelectZoneCommand="{Binding SelectZoneCommand}"
                                                   Margin="12,14,12,14" Visibility="{Binding Use2D, Converter={StaticResource Visible}}" />
-                            <local:MonitorScene3D Grid.Row="1" Design="{Binding SceneDesign}" Backdrop="{Binding Backdrop}" AspectRatio="{Binding RenderAspect}"
+                            <local:MonitorScene3D Grid.Row="1" Design="{Binding SceneDesign}" Backdrop="{Binding Backdrop}" AspectRatio="{Binding RenderAspect}" FocusedZone="{Binding FocusedZone}"
+                                                  SelectZoneCommand="{Binding SelectZoneCommand}"
                                                   Angle="{Binding Rotation, Mode=TwoWay}" Margin="7"
                                                   Visibility="{Binding Use3D, Converter={StaticResource Visible}}" />
                             <Grid Grid.Row="2" Margin="12,0,12,9">
@@ -87,7 +89,8 @@
                                 <TextBlock Text="{Binding Text[Detail]}" Style="{StaticResource SectionLabel}"
                                            Margin="0,0,0,3" HorizontalAlignment="Center" />
                                 <local:PreviewSurface Grid.Row="1" Design="{Binding SceneDesign}" Backdrop="{Binding Backdrop}" AspectRatio="{Binding RenderAspect}"
-                                                      Detail="True" />
+                                                      Detail="True" FocusedZone="{Binding FocusedZone}"
+                                                      SelectZoneCommand="{Binding SelectZoneCommand}" />
                             </Grid>
                             <UniformGrid Grid.Row="2" Columns="2" Margin="12,0,12,9"
                                          Visibility="{Binding Compare, Converter={StaticResource Visible}}">

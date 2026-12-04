@@ -7,6 +7,7 @@ public enum PreviewFinish { Matte, Glass, Gradient, Metallic, Solid, Adaptive }
 public enum PreviewBackdrop { Dusk, Daylight, Slate }
 public enum PreviewLayout { Balanced, WideCenter, WideLeft, WideRight }
 public enum PreviewAspect { MatchDisplay, Landscape, Ultrawide, Portrait }
+public enum PreviewZone { Left, Center, Right }
 
 public sealed record ZoneAppearance(Color Color, double Opacity)
 {

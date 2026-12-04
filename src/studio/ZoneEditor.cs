@@ -39,8 +39,10 @@ internal sealed class ZoneEditor : ObservableObject
     }
 
     private bool isTintPickerOpen;
+    private bool isSelected;
 
     public string Key { get; }
+    public bool IsSelected { get => isSelected; set => SetProperty(ref isSelected, value); }
     public TintChoice[] TintChoices => Tints;
     public IRelayCommand<TintChoice> SelectTintCommand { get; }
     public bool IsTintPickerOpen { get => isTintPickerOpen; set => SetProperty(ref isTintPickerOpen, value); }

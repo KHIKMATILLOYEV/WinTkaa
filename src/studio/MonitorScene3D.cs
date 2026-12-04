@@ -30,6 +30,25 @@ public sealed class MonitorScene3D : ContentControl
             scene.UpdateTexture();
         }));
 
+    public static readonly DependencyProperty FocusedZoneProperty = DependencyProperty.Register(
+        nameof(FocusedZone), typeof(PreviewZone?), typeof(MonitorScene3D),
+        new PropertyMetadata(null, (target, _) => ((MonitorScene3D)target).UpdateTexture()));
+
+    public static readonly DependencyProperty SelectZoneCommandProperty = DependencyProperty.Register(
+        nameof(SelectZoneCommand), typeof(ICommand), typeof(MonitorScene3D));
+
+    public PreviewZone? FocusedZone
+    {
+        get => (PreviewZone?)GetValue(FocusedZoneProperty);
+        set => SetValue(FocusedZoneProperty, value);
+    }
+
+    public ICommand? SelectZoneCommand
+    {
+        get => (ICommand?)GetValue(SelectZoneCommandProperty);
+        set => SetValue(SelectZoneCommandProperty, value);
+    }
+
     public double AspectRatio
     {
         get => (double)GetValue(AspectRatioProperty);
@@ -45,17 +64,19 @@ public sealed class MonitorScene3D : ContentControl
     private readonly AxisAngleRotation3D rotation = new(new Vector3D(0, 1, 0), -12);
     private readonly GeometryModel3D display = new();
     private readonly Model3DGroup monitor = new();
+    private readonly Viewport3D viewport;
     private readonly DiffuseMaterial frame = new(DesktopArt.Brush(0x42485A));
     private readonly DiffuseMaterial baseMaterial = new(DesktopArt.Brush(0x677185));
     private Point dragOrigin;
     private double dragAngle;
+    private bool dragging;
 
     public MonitorScene3D()
     {
         monitor.Transform = new RotateTransform3D(rotation, new Point3D(0, 0.25, 0));
         UpdateGeometry();
 
-        var viewport = new Viewport3D
+        viewport = new Viewport3D
         {
             Camera = new PerspectiveCamera(
                 new Point3D(0, 0.65, 11.6), new Vector3D(0, -0.98, -11.6), new Vector3D(0, 1, 0), 42),
@@ -93,7 +114,7 @@ public sealed class MonitorScene3D : ContentControl
         {
             dragOrigin = args.GetPosition(this);
             dragAngle = Angle;
-            Cursor = Cursors.SizeWE;
+            dragging = false;
             args.Handled = true;
         }
     }
@@ -103,8 +124,12 @@ public sealed class MonitorScene3D : ContentControl
         base.OnMouseMove(args);
         if (IsMouseCaptured && args.LeftButton == MouseButtonState.Pressed)
         {
-            double offset = args.GetPosition(this).X - dragOrigin.X;
-            SetCurrentValue(AngleProperty, Math.Clamp(Math.Round(dragAngle + offset * 0.24), -40, 40));
+            var delta = args.GetPosition(this) - dragOrigin;
+            if (!dragging && delta.Length < 4)
+                return;
+            dragging = true;
+            Cursor = Cursors.SizeWE;
+            SetCurrentValue(AngleProperty, Math.Clamp(Math.Round(dragAngle + delta.X * 0.24), -40, 40));
         }
     }
 
@@ -114,6 +139,9 @@ public sealed class MonitorScene3D : ContentControl
         if (IsMouseCaptured)
         {
             ReleaseMouseCapture();
+            if (!dragging && SelectZoneCommand is { } select && ZoneAt(args.GetPosition(this)) is { } zone &&
+                select.CanExecute(zone))
+                select.Execute(zone);
             args.Handled = true;
         }
     }
@@ -122,6 +150,30 @@ public sealed class MonitorScene3D : ContentControl
     {
         base.OnLostMouseCapture(args);
         Cursor = Cursors.Hand;
+    }
+
+    internal PreviewZone? ZoneAt(Point point)
+    {
+        if (Design is not { } design || !IsVisible)
+            return null;
+
+        PreviewZone? zone = null;
+        VisualTreeHelper.HitTest(viewport, null, hit =>
+        {
+            if (hit is not RayMeshGeometry3DHitTestResult mesh || !ReferenceEquals(mesh.ModelHit, display))
+                return HitTestResultBehavior.Continue;
+
+            var texture = mesh.MeshHit.TextureCoordinates;
+            Point first = texture[mesh.VertexIndex1];
+            Point second = texture[mesh.VertexIndex2];
+            Point third = texture[mesh.VertexIndex3];
+            double u = first.X * mesh.VertexWeight1 + second.X * mesh.VertexWeight2 + third.X * mesh.VertexWeight3;
+            double v = first.Y * mesh.VertexWeight1 + second.Y * mesh.VertexWeight2 + third.Y * mesh.VertexWeight3;
+            zone = DesktopArt.Layout(design, thumbnail: false, AspectRatio)
+                .At(new Point(u * DesktopArt.CanvasWidth(AspectRatio), v * DesktopArt.Height));
+            return HitTestResultBehavior.Stop;
+        }, new PointHitTestParameters(TranslatePoint(point, viewport)));
+        return zone;
     }
 
     private void UpdateGeometry()
@@ -148,7 +200,8 @@ public sealed class MonitorScene3D : ContentControl
 
         var screen = new MaterialGroup();
         screen.Children.Add(new DiffuseMaterial(Brushes.Black));
-        screen.Children.Add(new EmissiveMaterial(DesktopArt.Texture(design, Backdrop, AspectRatio)));
+        var outline = TryFindResource("AccentBrush") as Brush ?? Brushes.White;
+        screen.Children.Add(new EmissiveMaterial(DesktopArt.Texture(design, Backdrop, AspectRatio, FocusedZone, outline)));
         screen.Freeze();
         display.Material = screen;
     }

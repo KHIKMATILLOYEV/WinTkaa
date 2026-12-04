@@ -136,6 +136,11 @@ internal static class StudioSmoke
         viewModel.ShowZones = true;
         viewModel.Backdrop = PreviewBackdrop.Dusk;
         await SaveAsync(window, captures, "Editor-2D.png");
+        var zone2D = FindCenterZone(surface, surface.ZoneAt);
+        viewModel.ShowShape = true;
+        surface.SelectZoneCommand?.Execute(zone2D);
+        Require(viewModel.ShowZones && surface.FocusedZone == PreviewZone.Center && viewModel.Zones[1].IsSelected,
+            "clicking a 2D taskbar zone opens its inspector");
 
         viewModel.Use3D = true;
         viewModel.Rotation = 22;
@@ -143,6 +148,12 @@ internal static class StudioSmoke
         var scene = Descendants(window).OfType<MonitorScene3D>().Single(view => view.IsVisible);
         Require(!surface.IsVisible && scene.Design == PreviewCatalog.Default.Design &&
                 scene.Angle == 22 && Descendants(scene).OfType<Viewport3D>().Any(), "3D model bindings");
+        viewModel.Rotation = 0;
+        await LayoutAsync(window);
+        var zone3D = FindCenterZone(scene, scene.ZoneAt);
+        scene.SelectZoneCommand?.Execute(zone3D);
+        Require(scene.FocusedZone == PreviewZone.Center, "3D taskbar zone selection");
+        viewModel.Rotation = 22;
         await SaveAsync(window, captures, "Editor-3D.png");
         viewModel.Aspect = PreviewAspect.Portrait;
         await LayoutAsync(window);
@@ -209,6 +220,17 @@ internal static class StudioSmoke
         VerifyZonePixels();
         VerifyPresetFiles(viewModel);
         Trace.WriteLine("PASS Studio editor, display drafts, 2D and 3D, preset gallery, comparison and preferences");
+    }
+
+    private static PreviewZone FindCenterZone(FrameworkElement preview, Func<Point, PreviewZone?> locate)
+    {
+        double x = preview.ActualWidth / 2;
+        for (int y = 0; y < preview.ActualHeight; y += 2)
+        {
+            if (locate(new Point(x, y)) is PreviewZone.Center)
+                return PreviewZone.Center;
+        }
+        throw new InvalidOperationException("Central zone is not reachable in preview.");
     }
 
     private static void SetOpacity(Window window, ZoneEditor zone, double opacity)

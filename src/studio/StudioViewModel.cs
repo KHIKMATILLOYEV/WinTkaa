@@ -28,6 +28,7 @@ internal sealed class StudioViewModel : ObservableObject
     private bool use3D;
     private PreviewBackdrop backdrop;
     private PreviewAspect aspect;
+    private PreviewZone? focusedZone;
     private bool compare;
     private bool showShape;
     private bool sharedPreview;
@@ -102,6 +103,7 @@ internal sealed class StudioViewModel : ObservableObject
             if (!sharedPreview && card is not null && selectedMonitor is { } monitor && card.Monitor.Id != monitor.Id)
                 CopyPreviewTo(card.Monitor);
         });
+        SelectZoneCommand = new RelayCommand<PreviewZone>(FocusZone, _ => !Compare);
         ResetCommand = new RelayCommand(() => ApplyPreset(preset));
         UndoCommand = new RelayCommand(Undo, () => IsEditor && CurrentHistory?.CanUndo == true);
         RedoCommand = new RelayCommand(Redo, () => IsEditor && CurrentHistory?.CanRedo == true);
@@ -114,6 +116,7 @@ internal sealed class StudioViewModel : ObservableObject
     public IRelayCommand<PresetCard> ToggleFavoriteCommand { get; }
     public IRelayCommand<MonitorCard> SelectDisplayCommand { get; }
     public IRelayCommand<MonitorCard> CopyDisplayCommand { get; }
+    public IRelayCommand<PreviewZone> SelectZoneCommand { get; }
     public IRelayCommand ResetCommand { get; }
     public IRelayCommand UndoCommand { get; }
     public IRelayCommand RedoCommand { get; }
@@ -315,6 +318,20 @@ internal sealed class StudioViewModel : ObservableObject
 
     public bool ShowZones { get => !showShape; set => ShowShape = !value; }
 
+    public PreviewZone? FocusedZone => compare ? null : focusedZone;
+
+    private void FocusZone(PreviewZone zone)
+    {
+        ShowZones = true;
+        if (focusedZone == zone)
+            return;
+
+        focusedZone = zone;
+        for (int index = 0; index < Zones.Length; index++)
+            Zones[index].IsSelected = index == (int)zone;
+        OnPropertyChanged(nameof(FocusedZone));
+    }
+
     public bool Compare
     {
         get => compare;
@@ -324,6 +341,8 @@ internal sealed class StudioViewModel : ObservableObject
             {
                 OnPropertyChanged(nameof(SceneDesign));
                 OnPropertyChanged(nameof(ShowDetail));
+                OnPropertyChanged(nameof(FocusedZone));
+                SelectZoneCommand.NotifyCanExecuteChanged();
             }
         }
     }
