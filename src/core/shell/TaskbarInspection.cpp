@@ -58,6 +58,25 @@ bool still_taskbar(HWND window, DWORD explorer, const std::string& expected_role
         taskbar_role(window) == expected_role;
 }
 
+void inspect_xaml_hosts(json& panel, HWND window, DWORD explorer)
+{
+    const auto role = panel.at("role").get<std::string>();
+    if (!still_taskbar(window, explorer, role))
+    {
+        panel["win32XamlHosts"] = {{"status", "windowChanged"}};
+        return;
+    }
+    const auto report = count_taskbar_xaml_hosts(window, explorer);
+    if (!still_taskbar(window, explorer, role))
+    {
+        panel["win32XamlHosts"] = {{"status", "windowChanged"}};
+        return;
+    }
+    panel["win32XamlHosts"] = {{"status", report.partial ? "partial" : "inspected"},
+        {"desktopWindowContentBridge", report.content_bridge},
+        {"desktopChildSiteBridge", report.child_site_bridge}};
+}
+
 HRESULT prepare_cache(IUIAutomation2& automation, ComPtr<IUIAutomationCacheRequest>& cache)
 {
     HRESULT result = automation.put_ConnectionTimeout(request_timeout_ms);
@@ -132,32 +151,8 @@ void inspect_panel(json& panel, HWND window, DWORD explorer, IUIAutomation2& aut
     panel["accessibilityChildren"] = std::move(nodes);
 }
 
-void inspect_panels(json& report)
+void inspect_accessibility(json& report, DWORD explorer)
 {
-    if (report.at("taskbars").empty())
-        return;
-
-    const auto invalidate_inspection = [&report] {
-        report["accessibilityStatus"] = "unavailable";
-        report["accessibilityReason"] = "explorerChanged";
-        report["explorerRuntime"] = {{"status", "shellChanged"}, {"modules", json::array()}};
-        for (auto& panel : report.at("taskbars"))
-        {
-            panel["accessibilityStatus"] = "windowChanged";
-            panel.erase("accessibilityChildren");
-            panel.erase("hresult");
-        }
-    };
-    const auto generation = current_explorer_generation();
-    const auto& identity = report.at("explorer");
-    if (!generation || identity.at("pid") != generation->pid ||
-        identity.at("sessionId") != generation->session_id ||
-        identity.at("creationFileTime") != std::to_string(generation->creation_file_time))
-    {
-        invalidate_inspection();
-        return;
-    }
-
     ComPtr<IUIAutomation2> automation;
     ComPtr<IUIAutomationCacheRequest> cache;
     ComPtr<IUIAutomationCondition> filter;
@@ -175,7 +170,52 @@ void inspect_panels(json& report)
     for (auto& panel : report.at("taskbars"))
     {
         const auto handle = reinterpret_cast<HWND>(panel.at("hwnd").get<std::uintptr_t>());
-        inspect_panel(panel, handle, generation->pid, *automation.Get(), *filter.Get(), *cache.Get());
+        inspect_panel(panel, handle, explorer, *automation.Get(), *filter.Get(), *cache.Get());
+    }
+}
+
+void inspect_panels(json& report)
+{
+    if (report.at("taskbars").empty())
+        return;
+
+    const auto invalidate_inspection = [&report] {
+        report["accessibilityStatus"] = "unavailable";
+        report["accessibilityReason"] = "explorerChanged";
+        report.erase("hresult");
+        report["explorerRuntime"] = {{"status", "shellChanged"}, {"modules", json::array()}};
+        for (auto& panel : report.at("taskbars"))
+        {
+            panel["accessibilityStatus"] = "windowChanged";
+            panel["win32XamlHosts"] = {{"status", "windowChanged"}};
+            panel.erase("accessibilityChildren");
+            panel.erase("hresult");
+        }
+    };
+    const auto generation = current_explorer_generation();
+    const auto& identity = report.at("explorer");
+    if (!generation || identity.at("pid") != generation->pid ||
+        identity.at("sessionId") != generation->session_id ||
+        identity.at("creationFileTime") != std::to_string(generation->creation_file_time))
+    {
+        invalidate_inspection();
+        return;
+    }
+    for (auto& panel : report.at("taskbars"))
+    {
+        const auto handle = reinterpret_cast<HWND>(panel.at("hwnd").get<std::uintptr_t>());
+        inspect_xaml_hosts(panel, handle, generation->pid);
+    }
+    const HRESULT initialized = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+    if (SUCCEEDED(initialized))
+    {
+        struct Apartment { ~Apartment() { CoUninitialize(); } } apartment;
+        inspect_accessibility(report, generation->pid);
+    }
+    else
+    {
+        report["accessibilityStatus"] = "unavailable";
+        report["hresult"] = static_cast<std::uint32_t>(initialized);
     }
     if (current_explorer_generation() != generation)
         invalidate_inspection();
@@ -196,17 +236,7 @@ int run_taskbar_inspection()
     report["explorerRuntime"] = probe_explorer_runtime(report.at("explorer"));
     report["accessibilityStatus"] = "noTaskbars";
     add_build(report);
-    const HRESULT initialized = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
-    if (SUCCEEDED(initialized))
-    {
-        struct Apartment { ~Apartment() { CoUninitialize(); } } apartment;
-        inspect_panels(report);
-    }
-    else
-    {
-        report["accessibilityStatus"] = "unavailable";
-        report["hresult"] = static_cast<std::uint32_t>(initialized);
-    }
+    inspect_panels(report);
     std::cout << report.dump() << '\n';
     return std::cout ? 0 : 1;
 }

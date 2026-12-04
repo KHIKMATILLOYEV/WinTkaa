@@ -58,6 +58,39 @@ DWORD window_process_id(HWND window)
     return pid;
 }
 
+struct HostEnumeration
+{
+    HWND panel;
+    DWORD expected_owner;
+    unsigned int inspected = 0;
+    TaskbarXamlHosts counts{};
+};
+
+BOOL CALLBACK count_xaml_host(HWND window, LPARAM parameter)
+{
+    auto& hosts = *reinterpret_cast<HostEnumeration*>(parameter);
+    constexpr unsigned int window_limit = 256;
+    if (hosts.inspected == window_limit)
+    {
+        hosts.counts.partial = true;
+        return FALSE;
+    }
+    ++hosts.inspected;
+    if (window_process_id(window) != hosts.expected_owner || GetAncestor(window, GA_ROOT) != hosts.panel)
+        return TRUE;
+
+    wchar_t name[128]{};
+    const int length = GetClassNameW(window, name, static_cast<int>(std::size(name)));
+    if (length <= 0)
+        return TRUE;
+    const auto value = std::wstring_view(name, static_cast<std::size_t>(length));
+    if (value == L"Windows.UI.Composition.DesktopWindowContentBridge")
+        ++hosts.counts.content_bridge;
+    if (value == L"Microsoft.UI.Content.DesktopChildSiteBridge")
+        ++hosts.counts.child_site_bridge;
+    return TRUE;
+}
+
 ProcessHandle open_explorer(DWORD pid)
 {
     ProcessHandle process(OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid));
@@ -350,6 +383,15 @@ std::string_view taskbar_role(HWND window)
     if (std::wcscmp(name, L"Shell_SecondaryTrayWnd") == 0)
         return "secondary";
     return {};
+}
+
+TaskbarXamlHosts count_taskbar_xaml_hosts(HWND panel, DWORD expected_owner)
+{
+    if (!panel || expected_owner == 0 || window_process_id(panel) != expected_owner)
+        return {};
+    HostEnumeration report{panel, expected_owner};
+    EnumChildWindows(panel, count_xaml_host, reinterpret_cast<LPARAM>(&report));
+    return report.counts;
 }
 
 json discover_taskbars()

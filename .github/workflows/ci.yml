@@ -67,7 +67,7 @@ jobs:
           name: WinTkaa-Studio-Captures
           path: out/studio-captures/
           if-no-files-found: error
-      - name: Prepare standalone Studio preview
+      - name: Prepare standalone Studio and XAML diagnostics
         if: matrix.configuration == 'Release'
         run: |
           $studio = Join-Path $PWD 'out/studio-preview'
@@ -98,7 +98,7 @@ jobs:
           Copy-Item -LiteralPath .\tools\qa\Test-WinTkaa.ps1, .\tools\qa\Collect-M05Inspection.ps1 -Destination $studio
           Get-Content -LiteralPath .\tools\qa\START-WINTKAA-QA.cmd | Set-Content -LiteralPath (Join-Path $studio 'START-WINTKAA-QA.cmd') -Encoding Ascii
           @(
-            'WinTkaa Studio desktop preview for Windows x64'
+            'WinTkaa Studio and XAML diagnostics for Windows x64'
             'Extract the entire folder and start WinTkaa.exe.'
             'Studio reads Windows displays and taskbars. Edits affect its preview.'
             'Run START-WINTKAA-QA.cmd to execute the automated checks and save one JSON report.'
@@ -115,6 +115,11 @@ jobs:
           $report = Get-Content -LiteralPath $reports[0].FullName -Raw -Encoding UTF8 | ConvertFrom-Json
           foreach ($check in @('package', 'studioEditor', 'desktopPipe', 'm05Report')) {
             if (($report.checks | Where-Object id -eq $check).status -ne 'pass') { throw "QA check did not pass: $check." }
+          }
+          foreach ($check in @('xamlWin32Hosts', 'xamlDiagnosticsExports')) {
+            if (($report.checks | Where-Object id -eq $check).status -notin @('pass', 'review')) {
+              throw "XAML diagnostic check is missing or failed: $check."
+            }
           }
       - name: Run normal Studio startup and shutdown
         if: matrix.configuration == 'Release'
@@ -139,10 +144,10 @@ jobs:
             if (-not $process.HasExited) { $process.Kill() }
             $process.Dispose()
           }
-      - name: Upload Windows x64 standalone Studio preview
+      - name: Upload Windows x64 Studio and XAML diagnostics
         if: matrix.configuration == 'Release'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: WinTkaa-Studio-Desktop-Windows-x64
+          name: WinTkaa-Studio-Xaml-QA-Windows-x64
           path: out/studio-preview/
           if-no-files-found: error

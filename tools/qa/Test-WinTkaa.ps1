@@ -80,6 +80,34 @@ function Test-Studio {
     }
 }
 
+function Add-XamlReadinessChecks {
+    param([object[]]$Panels, $Runtime)
+
+    $hosts = @($Panels | ForEach-Object {
+        [ordered]@{
+            monitor = $_.monitor
+            role = $_.role
+            status = $_.win32XamlHosts.status
+            contentBridgeCount = $_.win32XamlHosts.desktopWindowContentBridge
+            childSiteBridgeCount = $_.win32XamlHosts.desktopChildSiteBridge
+        }
+    })
+    $matchedHosts = @($hosts | Where-Object {
+        $_.status -eq 'inspected' -and ($_.contentBridgeCount -gt 0 -or $_.childSiteBridgeCount -gt 0)
+    })
+    $hostStatus = if ($hosts.Count -gt 0 -and $matchedHosts.Count -eq $hosts.Count) { 'pass' } else { 'review' }
+    Add-Check 'xamlWin32Hosts' $hostStatus @{ panels = $hosts; matchedPanels = $matchedHosts.Count }
+
+    $runtimes = @($Runtime.modules | Where-Object { $_.role -eq 'xamlRuntime' })
+    $read = @($runtimes | Where-Object { $_.fileVersion -and $_.xamlDiagnosticsExports.status -eq 'checked' })
+    $candidates = @($read | Where-Object { $_.xamlDiagnosticsExports.namedExports -contains 'InitializeXamlDiagnosticsEx' })
+    $exportStatus = if ($Runtime.status -eq 'enumerated' -and $read.Count -eq $runtimes.Count -and
+        $candidates.Count -gt 0) { 'pass' } else { 'review' }
+    Add-Check 'xamlDiagnosticsExports' $exportStatus @{
+        runtimeCount = $runtimes.Count; checkedRuntimeCount = $read.Count; candidateCount = $candidates.Count
+    }
+}
+
 $required = @('WinTkaa.exe', 'WinTkaa.Core.exe', 'Collect-M05Inspection.ps1')
 $missing = @($required | Where-Object { -not (Test-Path -LiteralPath (Join-Path $package $_) -PathType Leaf) })
 $report = $null
@@ -148,6 +176,7 @@ if ($missing.Count -gt 0) {
 
         $runtimeStatus = if ($report.explorerRuntime.status -eq 'enumerated') { 'pass' } else { 'review' }
         Add-Check 'explorerRuntime' $runtimeStatus @{ status = $report.explorerRuntime.status }
+        Add-XamlReadinessChecks $panels $report.explorerRuntime
     } catch {
         Add-Check 'm05Report' 'fail' @{ reason = 'inspectionFailed'; errorType = $_.Exception.GetType().Name }
     } finally {

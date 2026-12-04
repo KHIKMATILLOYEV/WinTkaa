@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "shell/ExplorerRuntime.hpp"
 #include "shell/ShellDiscovery.hpp"
+#include "shell/XamlDiagnosticExports.hpp"
 
 #include <array>
 #include <cstddef>
@@ -38,6 +39,48 @@ struct SnapshotCloser
 {
     void operator()(HANDLE handle) const { CloseHandle(handle); }
 };
+
+struct MappedViewCloser
+{
+    void operator()(const void* view) const { UnmapViewOfFile(view); }
+};
+
+json probe_xaml_exports(const wchar_t* path, bool system_path)
+{
+    auto names = json::array();
+    if (!system_path)
+        return {{"status", "outsideWindowsDirectory"}, {"namedExports", std::move(names)}};
+
+    const HANDLE raw_file = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE,
+        nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (raw_file == INVALID_HANDLE_VALUE)
+        return {{"status", "fileUnavailable"}, {"namedExports", std::move(names)}};
+
+    const std::unique_ptr<void, SnapshotCloser> file(raw_file);
+    LARGE_INTEGER size{};
+    constexpr LONGLONG max_image_size = 128 * 1024 * 1024;
+    if (!GetFileSizeEx(file.get(), &size) || size.QuadPart <= 0 || size.QuadPart > max_image_size)
+        return {{"status", "fileUnavailable"}, {"namedExports", std::move(names)}};
+
+    const std::unique_ptr<void, SnapshotCloser> mapping(
+        CreateFileMappingW(file.get(), nullptr, PAGE_READONLY, 0, 0, nullptr));
+    if (!mapping)
+        return {{"status", "fileUnavailable"}, {"namedExports", std::move(names)}};
+    const std::unique_ptr<const void, MappedViewCloser> view(
+        MapViewOfFile(mapping.get(), FILE_MAP_READ, 0, 0, 0));
+    if (!view)
+        return {{"status", "fileUnavailable"}, {"namedExports", std::move(names)}};
+
+    const auto exports = read_xaml_diagnostic_exports({static_cast<const std::uint8_t*>(view.get()),
+        static_cast<std::size_t>(size.QuadPart)});
+    if (!exports)
+        return {{"status", "invalidImage"}, {"namedExports", std::move(names)}};
+    if (exports->initialize)
+        names.push_back("InitializeXamlDiagnostics");
+    if (exports->initialize_ex)
+        names.push_back("InitializeXamlDiagnosticsEx");
+    return {{"status", "checked"}, {"namedExports", std::move(names)}};
+}
 
 std::wstring windows_prefix()
 {
@@ -136,9 +179,12 @@ json probe_explorer_runtime(const json& shell_identity)
             if (CompareStringOrdinal(module.szModule, -1, kind.basename, -1, TRUE) != CSTR_EQUAL)
                 continue;
             const bool system_path = within_windows_directory(module.szExePath, prefix);
-            modules.push_back({{"name", kind.name}, {"role", kind.role},
+            json entry{{"name", kind.name}, {"role", kind.role},
                 {"windowsDirectory", system_path},
-                {"fileVersion", system_path ? fixed_file_version(module.szExePath) : json(nullptr)}});
+                {"fileVersion", system_path ? fixed_file_version(module.szExePath) : json(nullptr)}};
+            if (std::string_view(kind.role) == "xamlRuntime")
+                entry["xamlDiagnosticsExports"] = probe_xaml_exports(module.szExePath, system_path);
+            modules.push_back(std::move(entry));
             break;
         }
     } while (Module32NextW(snapshot.get(), &module));
