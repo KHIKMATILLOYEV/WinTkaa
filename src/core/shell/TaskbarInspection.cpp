@@ -137,6 +137,27 @@ void inspect_panels(json& report)
     if (report.at("taskbars").empty())
         return;
 
+    const auto invalidate_inspection = [&report] {
+        report["accessibilityStatus"] = "unavailable";
+        report["accessibilityReason"] = "explorerChanged";
+        report["explorerRuntime"] = {{"status", "shellChanged"}, {"modules", json::array()}};
+        for (auto& panel : report.at("taskbars"))
+        {
+            panel["accessibilityStatus"] = "windowChanged";
+            panel.erase("accessibilityChildren");
+            panel.erase("hresult");
+        }
+    };
+    const auto generation = current_explorer_generation();
+    const auto& identity = report.at("explorer");
+    if (!generation || identity.at("pid") != generation->pid ||
+        identity.at("sessionId") != generation->session_id ||
+        identity.at("creationFileTime") != std::to_string(generation->creation_file_time))
+    {
+        invalidate_inspection();
+        return;
+    }
+
     ComPtr<IUIAutomation2> automation;
     ComPtr<IUIAutomationCacheRequest> cache;
     ComPtr<IUIAutomationCondition> filter;
@@ -151,12 +172,13 @@ void inspect_panels(json& report)
         return;
     }
     report["accessibilityStatus"] = "inspected";
-    const DWORD explorer = report.at("explorer").at("pid").get<DWORD>();
     for (auto& panel : report.at("taskbars"))
     {
         const auto handle = reinterpret_cast<HWND>(panel.at("hwnd").get<std::uintptr_t>());
-        inspect_panel(panel, handle, explorer, *automation.Get(), *filter.Get(), *cache.Get());
+        inspect_panel(panel, handle, generation->pid, *automation.Get(), *filter.Get(), *cache.Get());
     }
+    if (current_explorer_generation() != generation)
+        invalidate_inspection();
 }
 }
 
