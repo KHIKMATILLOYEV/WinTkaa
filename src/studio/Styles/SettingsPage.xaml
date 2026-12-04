@@ -42,6 +42,17 @@
                         <ComboBox Grid.Column="1" ItemsSource="{Binding Aspects}" DisplayMemberPath="Label" SelectedValuePath="Value"
                                   SelectedValue="{Binding Aspect}" AutomationProperties.Name="{Binding Text[Aspect]}" />
                     </Grid>
+                    <Grid Margin="0,16,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="205" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="{Binding Text[Quality]}" VerticalAlignment="Center" Margin="0,0,15,0" />
+                        <ComboBox Grid.Column="1" ItemsSource="{Binding Qualities}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                                  SelectedValue="{Binding Quality}" AutomationProperties.Name="{Binding Text[Quality]}" />
+                    </Grid>
+                    <ToggleButton IsChecked="{Binding ReduceMotion}" Content="{Binding Text[ReduceMotion]}"
+                                  Margin="0,16,0,0" HorizontalAlignment="Left" />
                 </StackPanel>
             </Border>
         </ScrollViewer>

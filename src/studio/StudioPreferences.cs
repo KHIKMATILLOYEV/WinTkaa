@@ -14,6 +14,8 @@ internal sealed record StudioPreferences
     public bool Use3D { get; init; }
     public PreviewBackdrop Backdrop { get; init; }
     public PreviewAspect Aspect { get; init; }
+    public PreviewQuality Quality { get; init; } = PreviewQuality.High;
+    public bool ReduceMotion { get; init; } = !System.Windows.SystemParameters.ClientAreaAnimation;
     public string[] Favorites { get; init; } = [];
     public string? SelectedMonitorId { get; init; }
     public bool SharedPreview { get; init; }
@@ -31,7 +33,7 @@ internal sealed record StudioPreferences
         {
             var settings = JsonSerializer.Deserialize<StudioPreferences>(File.ReadAllText(path ?? FilePath));
             return settings is not null && Enum.IsDefined(settings.Language) && Enum.IsDefined(settings.Theme) &&
-                Enum.IsDefined(settings.Backdrop) && Enum.IsDefined(settings.Aspect) ? settings : new StudioPreferences();
+                Enum.IsDefined(settings.Backdrop) && Enum.IsDefined(settings.Aspect) && Enum.IsDefined(settings.Quality) ? settings : new StudioPreferences();
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException)
         {

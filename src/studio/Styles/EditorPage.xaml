@@ -63,8 +63,9 @@
                             <local:PreviewSurface Grid.Row="1" Design="{Binding SceneDesign}" Backdrop="{Binding Backdrop}" AspectRatio="{Binding RenderAspect}"
                                                   FocusedZone="{Binding FocusedZone}" SelectZoneCommand="{Binding SelectZoneCommand}"
                                                   Margin="12,14,12,14" Visibility="{Binding Use2D, Converter={StaticResource Visible}}" />
-                            <local:MonitorScene3D Grid.Row="1" Design="{Binding SceneDesign}" Backdrop="{Binding Backdrop}" AspectRatio="{Binding RenderAspect}" FocusedZone="{Binding FocusedZone}"
+                            <local:MonitorScene3D x:Name="DisplayScene" Grid.Row="1" Design="{Binding SceneDesign}" Backdrop="{Binding Backdrop}" AspectRatio="{Binding RenderAspect}" FocusedZone="{Binding FocusedZone}"
                                                   SelectZoneCommand="{Binding SelectZoneCommand}"
+                                                  Quality="{Binding Quality}" ReduceMotion="{Binding ReduceMotion}"
                                                   Angle="{Binding Rotation, Mode=TwoWay}" Margin="7"
                                                   Visibility="{Binding Use3D, Converter={StaticResource Visible}}" />
                             <Grid Grid.Row="2" Margin="12,0,12,9">
@@ -119,6 +120,9 @@
                         <ToggleButton Content="{Binding Text[Compare]}" IsChecked="{Binding Compare}" />
                         <DockPanel Grid.Column="1" Margin="15,0,1,0" MaxWidth="280" HorizontalAlignment="Stretch"
                                    Visibility="{Binding Use3D, Converter={StaticResource Visible}}">
+                            <Button DockPanel.Dock="Right" Content="↺" Width="32" Padding="0" FontSize="17" Margin="6,0,0,0"
+                                    Command="{Binding ResetViewCommand, ElementName=DisplayScene}"
+                                    ToolTip="{Binding Text[CenterView]}" AutomationProperties.Name="{Binding Text[CenterView]}" />
                             <TextBlock DockPanel.Dock="Left" Text="{Binding Text[Rotate]}" Style="{StaticResource MutedText}"
                                        VerticalAlignment="Center" Margin="0,0,9,0" />
                             <Slider Minimum="-40" Maximum="40" Value="{Binding Rotation}"

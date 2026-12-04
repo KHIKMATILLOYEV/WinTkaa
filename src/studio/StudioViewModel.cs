@@ -28,6 +28,8 @@ internal sealed class StudioViewModel : ObservableObject
     private bool use3D;
     private PreviewBackdrop backdrop;
     private PreviewAspect aspect;
+    private PreviewQuality quality;
+    private bool reduceMotion;
     private PreviewZone? focusedZone;
     private bool compare;
     private bool showShape;
@@ -60,6 +62,8 @@ internal sealed class StudioViewModel : ObservableObject
         use3D = options.Use3D;
         backdrop = options.Backdrop;
         aspect = options.Aspect;
+        quality = options.Quality;
+        reduceMotion = options.ReduceMotion;
         favorites = new HashSet<string>(options.Favorites ?? [], StringComparer.Ordinal);
         RestoreDesigns(options);
         sharedPreview = options.SharedPreview && sharedDraft is not null;
@@ -221,6 +225,21 @@ internal sealed class StudioViewModel : ObservableObject
         get => backdrop;
         set { if (SetProperty(ref backdrop, value)) SavePreferences(); }
     }
+    public PreviewQuality Quality
+    {
+        get => quality;
+        set { if (SetProperty(ref quality, value)) SavePreferences(); }
+    }
+
+    public bool ReduceMotion
+    {
+        get => reduceMotion;
+        set { if (SetProperty(ref reduceMotion, value)) SavePreferences(); }
+    }
+
+    public StudioChoice<PreviewQuality>[] Qualities => Enum.GetValues<PreviewQuality>()
+        .Select(value => new StudioChoice<PreviewQuality>(value, text["Quality" + value])).ToArray();
+
     public PreviewAspect Aspect
     {
         get => aspect;
@@ -568,6 +587,8 @@ internal sealed class StudioViewModel : ObservableObject
             zone.Label = text[zone.Key];
         RefreshMonitorLabels();
         OnPropertyChanged(nameof(Text));
+        OnPropertyChanged(nameof(Qualities));
+        OnPropertyChanged(nameof(Quality));
         OnPropertyChanged(nameof(Aspects));
         OnPropertyChanged(nameof(Aspect));
         OnPropertyChanged(nameof(Backdrops));
@@ -705,7 +726,7 @@ internal sealed class StudioViewModel : ObservableObject
     internal StudioPreferences CreatePreferencesSnapshot() =>
         new()
         {
-            Language = language, Theme = theme, Use3D = use3D, Backdrop = backdrop, Aspect = aspect, Favorites = [.. favorites],
+            Language = language, Theme = theme, Use3D = use3D, Backdrop = backdrop, Aspect = aspect, Quality = quality, ReduceMotion = reduceMotion, Favorites = [.. favorites],
             SelectedMonitorId = selectedMonitorId,
             SharedPreview = sharedPreview,
             SharedDraft = sharedDraft is null ? null : new SavedDraft(sharedDraft.Preset.Id, SavedDesign.From(sharedDraft.Design)),

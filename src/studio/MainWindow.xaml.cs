@@ -27,6 +27,14 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        StateChanged += (_, _) =>
+        {
+            if (WindowState == WindowState.Minimized)
+            {
+                foreach (var scene in StudioPreviewImage.Descendants(this).OfType<MonitorScene3D>())
+                    scene.StopMotion();
+            }
+        };
         SizeChanged += (_, change) =>
         {
             SetValue(CompactNavigationPropertyKey, change.NewSize.Width < 1010);

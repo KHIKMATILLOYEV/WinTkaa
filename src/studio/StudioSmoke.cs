@@ -10,6 +10,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using System.Windows.Media.Media3D;
 using System.Windows.Threading;
 using static WinTkaa.Studio.StudioPreviewImage;
 
@@ -153,6 +154,22 @@ internal static class StudioSmoke
         var zone3D = FindCenterZone(scene, scene.ZoneAt);
         scene.SelectZoneCommand?.Execute(zone3D);
         Require(scene.FocusedZone == PreviewZone.Center, "3D taskbar zone selection");
+
+        var viewport = Descendants(scene).OfType<Viewport3D>().Single();
+        var world = (Model3DGroup)((ModelVisual3D)viewport.Children[0]).Content;
+        var monitorModel = (Model3DGroup)world.Children[^1];
+        int highTriangles = ((MeshGeometry3D)((GeometryModel3D)monitorModel.Children[0]).Geometry).TriangleIndices.Count;
+        viewModel.Quality = PreviewQuality.Low;
+        int basicTriangles = ((MeshGeometry3D)((GeometryModel3D)monitorModel.Children[0]).Geometry).TriangleIndices.Count;
+        Require(highTriangles > basicTriangles && RenderOptions.GetEdgeMode(viewport) == EdgeMode.Aliased,
+            "3D quality changes mesh and edge rendering");
+        viewModel.Quality = PreviewQuality.High;
+
+        viewModel.ReduceMotion = true;
+        var recenter = Descendants(window).OfType<Button>().Single(button => button.IsVisible &&
+            ReferenceEquals(button.Command, scene.ResetViewCommand));
+        await InvokeAsync(window, recenter);
+        Require(viewModel.Rotation == -12 && scene.Angle == -12 && scene.ReduceMotion, "reset angle with reduced motion");
         viewModel.Rotation = 22;
         await SaveAsync(window, captures, "Editor-3D.png");
         viewModel.Aspect = PreviewAspect.Portrait;
@@ -197,8 +214,8 @@ internal static class StudioSmoke
         var settingPickers = Descendants(window).OfType<ComboBox>().Where(control => control.IsVisible).ToArray();
         Require(viewModel.PageTitle == "Studio sozlamalari" &&
                 window.TryFindResource("StudioPalette") is StudioTheme.Light &&
-                settingPickers.Length == 3 && settingPickers.All(box =>
-                    Descendants(box).OfType<TextBlock>().Any(block => block.Text is "Yorug‘" or "O‘zbekcha" or "Displeyga mos")),
+                settingPickers.Length == 4 && settingPickers.All(box =>
+                    Descendants(box).OfType<TextBlock>().Any(block => block.Text is "Yorug‘" or "O‘zbekcha" or "Displeyga mos" or "Yuqori")),
             "settings, language and theme");
         await SaveAsync(window, captures, "Settings-Light-UZ.png");
         viewModel.Theme = StudioTheme.Contrast;
