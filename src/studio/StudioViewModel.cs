@@ -32,7 +32,7 @@ internal sealed class StudioViewModel : ObservableObject
     private bool reduceMotion;
     private PreviewZone? focusedZone;
     private bool compare;
-    private bool showShape;
+    private StudioInspector inspector;
     private bool sharedPreview;
     private MonitorDraft? sharedDraft;
     private bool connecting;
@@ -108,7 +108,13 @@ internal sealed class StudioViewModel : ObservableObject
                 CopyPreviewTo(card.Monitor);
         });
         SelectZoneCommand = new RelayCommand<PreviewZone>(FocusZone, _ => !Compare);
-        ResetCommand = new RelayCommand(() => ApplyPreset(preset));
+        InspectCommand = new RelayCommand<StudioInspector>(OpenInspector);
+        RestoreHistoryCommand = new RelayCommand<HistoryItem>(step =>
+        {
+            if (step is not null)
+                UndoSteps(step.UndoDepth);
+        });
+        ResetCommand = new RelayCommand(() => ApplyPreset(preset, "HistoryReset"));
         UndoCommand = new RelayCommand(Undo, () => IsEditor && CurrentHistory?.CanUndo == true);
         RedoCommand = new RelayCommand(Redo, () => IsEditor && CurrentHistory?.CanRedo == true);
         RefreshLocalizedLabels();
@@ -121,6 +127,8 @@ internal sealed class StudioViewModel : ObservableObject
     public IRelayCommand<MonitorCard> SelectDisplayCommand { get; }
     public IRelayCommand<MonitorCard> CopyDisplayCommand { get; }
     public IRelayCommand<PreviewZone> SelectZoneCommand { get; }
+    public IRelayCommand<StudioInspector> InspectCommand { get; }
+    public IRelayCommand<HistoryItem> RestoreHistoryCommand { get; }
     public IRelayCommand ResetCommand { get; }
     public IRelayCommand UndoCommand { get; }
     public IRelayCommand RedoCommand { get; }
@@ -331,11 +339,46 @@ internal sealed class StudioViewModel : ObservableObject
 
     public bool ShowShape
     {
-        get => showShape;
-        set { if (SetProperty(ref showShape, value)) OnPropertyChanged(nameof(ShowZones)); }
+        get => inspector == StudioInspector.Shape;
+        set { if (value) OpenInspector(StudioInspector.Shape); }
     }
 
-    public bool ShowZones { get => !showShape; set => ShowShape = !value; }
+    public bool ShowZones
+    {
+        get => inspector == StudioInspector.Zones;
+        set { if (value) OpenInspector(StudioInspector.Zones); }
+    }
+
+    public bool ShowHistory => inspector == StudioInspector.History;
+
+    public HistoryItem[] HistorySteps => CurrentHistory?.Actions
+        .Select((action, index) => new HistoryItem(DescribeAction(action), index + 1)).ToArray() ?? [];
+
+    public bool HistoryEmpty => CurrentHistory?.CanUndo != true;
+
+    private void OpenInspector(StudioInspector panel)
+    {
+        if (!SetProperty(ref inspector, panel, nameof(ShowHistory)))
+            return;
+        OnPropertyChanged(nameof(ShowShape));
+        OnPropertyChanged(nameof(ShowZones));
+        if (ShowHistory)
+            UpdateHistoryCommands();
+    }
+
+    private string DescribeAction(string action)
+    {
+        foreach (var zone in Zones)
+        {
+            if (!action.StartsWith(zone.Key, StringComparison.Ordinal))
+                continue;
+
+            string property = action[zone.Key.Length..] == "ShowIcons" ? "ZoneIcons" : action[zone.Key.Length..];
+            return $"{zone.Label} · {text[property]}";
+        }
+
+        return text[action == nameof(Finish) ? "Material" : action];
+    }
 
     public PreviewZone? FocusedZone => compare ? null : focusedZone;
 
@@ -385,7 +428,7 @@ internal sealed class StudioViewModel : ObservableObject
 
     private MonitorDraft CurrentDraft => new(preset, design);
 
-    private void ApplyPreset(StudioPreset source)
+    private void ApplyPreset(StudioPreset source, string action = "HistoryPreset")
     {
         if (CurrentDraft == new MonitorDraft(source, source.Design))
         {
@@ -393,7 +436,7 @@ internal sealed class StudioViewModel : ObservableObject
             return;
         }
 
-        RecordEdit(null);
+        RecordEdit(null, action);
         LoadDraft(source, source.Design);
     }
 
@@ -402,17 +445,17 @@ internal sealed class StudioViewModel : ObservableObject
         if (value == design)
             return;
 
-        RecordEdit(group);
+        RecordEdit(group, group);
         UpdateDesign(value);
     }
 
-    private void RecordEdit(string? group)
+    private void RecordEdit(string? group, string action)
     {
         if (selectedMonitor is not { } monitor)
             return;
 
         var history = sharedPreview ? sharedHistory : HistoryFor(monitor);
-        history.Record(CurrentDraft, group);
+        history.Record(CurrentDraft, group, action);
         UpdateHistoryCommands();
     }
 
@@ -434,16 +477,24 @@ internal sealed class StudioViewModel : ObservableObject
         var previous = PreviewFor(destination);
         if (previous == CurrentDraft)
             return;
-        HistoryFor(destination).Record(previous, group: null);
+        HistoryFor(destination).Record(previous, group: null, "HistoryCopy");
         drafts[destination.Id] = CurrentDraft;
         OnPropertyChanged(nameof(MonitorCards));
         SavePreferences();
     }
 
-    private void Undo()
+    private void Undo() => UndoSteps(1);
+
+    private void UndoSteps(int steps)
     {
-        if (CurrentHistory?.Undo(CurrentDraft) is { } restored)
-            LoadDraft(restored.Preset, restored.Design);
+        if (steps <= 0 || CurrentHistory is not { CanUndo: true } history)
+            return;
+
+        var restored = CurrentDraft;
+        for (int index = 0; index < steps && history.CanUndo; index++)
+            restored = history.Undo(restored)!;
+
+        LoadDraft(restored.Preset, restored.Design);
         UpdateHistoryCommands();
     }
 
@@ -458,6 +509,11 @@ internal sealed class StudioViewModel : ObservableObject
     {
         UndoCommand.NotifyCanExecuteChanged();
         RedoCommand.NotifyCanExecuteChanged();
+        if (ShowHistory)
+        {
+            OnPropertyChanged(nameof(HistorySteps));
+            OnPropertyChanged(nameof(HistoryEmpty));
+        }
     }
 
     public async Task RefreshAsync()
@@ -604,6 +660,7 @@ internal sealed class StudioViewModel : ObservableObject
         OnPropertyChanged(nameof(Status));
         OnPropertyChanged(nameof(PageTitle));
         OnPropertyChanged(nameof(PresetFamily));
+        UpdateHistoryCommands();
         RefreshCards();
     }
 

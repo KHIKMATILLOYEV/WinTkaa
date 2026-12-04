@@ -132,6 +132,21 @@ internal static class StudioSmoke
                 viewModel.Zones[1].Tint == tint.Hex, "editing a tint exits comparison and updates the preview");
         viewModel.ResetCommand.Execute(null);
         Require(surface.Design == PreviewCatalog.Default.Design, "reset to preset");
+
+        viewModel.InspectCommand.Execute(StudioInspector.History);
+        await LayoutAsync(window);
+        Require(viewModel.ShowHistory && viewModel.HistorySteps.First().Label == viewModel.Text["HistoryReset"],
+            "edit history identifies the last action");
+        await SaveAsync(window, captures, "History.png");
+        var checkpoint = Descendants(window).OfType<Button>().Single(button => button.IsVisible &&
+            ReferenceEquals(button.Command, viewModel.RestoreHistoryCommand) &&
+            button.CommandParameter is HistoryItem { UndoDepth: 1 });
+        await InvokeAsync(window, checkpoint);
+        Require(surface.Design is { Width: 73 } && viewModel.RedoCommand.CanExecute(null),
+            "restore actual preview from the history inspector");
+        viewModel.RedoCommand.Execute(null);
+        Require(surface.Design == PreviewCatalog.Default.Design, "redo after history restoration");
+
         viewModel.ShowShape = true;
         await SaveAsync(window, captures, "Editor-Daylight.png");
         viewModel.ShowZones = true;

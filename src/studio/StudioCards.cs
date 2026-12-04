@@ -4,6 +4,9 @@ using CommunityToolkit.Mvvm.ComponentModel;
 namespace WinTkaa.Studio;
 
 public enum StudioPage { Editor, Gallery, Displays, Settings }
+public enum StudioInspector { Zones, Shape, History }
+
+internal sealed record HistoryItem(string Label, int UndoDepth);
 
 internal sealed record StudioMonitor(string Id, string Name, int Width = 0, int Height = 0)
 {
