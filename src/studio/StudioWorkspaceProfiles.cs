@@ -67,26 +67,22 @@ internal sealed partial class StudioViewModel
         SavePreferences();
     }
 
+    public void ImportProfile(WorkspaceProfile profile)
+    {
+        if (!StudioWorkspaceProfileFile.IsValid(profile))
+            return;
+
+        workspaceProfiles.Add(profile with { Id = "profile-" + Guid.NewGuid().ToString("N") });
+        OnProfilesChanged();
+    }
+
     private void RestoreProfiles(WorkspaceProfile[]? saved)
     {
         var ids = new HashSet<string>(StringComparer.Ordinal);
         foreach (var profile in saved ?? [])
         {
-            if (profile is not { Id.Length: 40, Displays.Length: > 0 } ||
-                !profile.Id.StartsWith("profile-", StringComparison.Ordinal) ||
-                !StudioPresetFile.IsValidName(profile.Name) ||
-                !Enum.IsDefined(profile.Backdrop) || !Enum.IsDefined(profile.Aspect) ||
-                (profile.SharedPreview && profile.SharedDraft is not { PresetId: not null, Design.IsValid: true }) ||
-                !profile.Displays.All(display => display is
-                {
-                    Monitor: { Id.Length: > 0 and <= 128, Name: not null },
-                    Draft: { PresetId: not null, Design.IsValid: true }
-                }) ||
-                profile.Displays.Select(display => display.Monitor.Id).Distinct(StringComparer.Ordinal).Count() != profile.Displays.Length ||
-                !ids.Add(profile.Id))
-                continue;
-
-            workspaceProfiles.Add(profile);
+            if (StudioWorkspaceProfileFile.IsValid(profile) && ids.Add(profile.Id))
+                workspaceProfiles.Add(profile);
         }
     }
 
@@ -94,11 +90,9 @@ internal sealed partial class StudioViewModel
     {
         var profile = card.Profile;
         var presets = AllPresets.ToDictionary(item => item.Id, StringComparer.Ordinal);
-        var currentDisplays = Monitors.ToDictionary(monitor => monitor.Id, StringComparer.Ordinal);
-        foreach (var display in profile.Displays)
+        foreach (var (display, monitor) in MapProfileDisplays(profile.Displays, Monitors))
         {
-            if (!currentDisplays.TryGetValue(display.Monitor.Id, out var monitor) ||
-                RestoreDraft(display.Draft, presets) is not { } stored)
+            if (RestoreDraft(display.Draft, presets) is not { } stored)
                 continue;
 
             var previous = IndependentPreviewFor(monitor);
@@ -133,6 +127,43 @@ internal sealed partial class StudioViewModel
         OnPropertyChanged(nameof(MonitorCards));
         Page = StudioPage.Displays;
         SavePreferences();
+    }
+
+    private static IEnumerable<(ProfileDisplay Source, StudioMonitor Target)> MapProfileDisplays(
+        ProfileDisplay[] sources, StudioMonitor[] targets)
+    {
+        var available = targets.ToList();
+        var unmatched = new List<ProfileDisplay>();
+        foreach (var source in sources)
+        {
+            var match = available.Find(monitor => monitor.Id == source.Monitor.Id);
+            if (match is null)
+            {
+                unmatched.Add(source);
+                continue;
+            }
+
+            available.Remove(match);
+            yield return (source, match);
+        }
+
+        var remaining = new List<ProfileDisplay>();
+        foreach (var source in unmatched)
+        {
+            var match = available.Find(monitor =>
+                monitor.Width == source.Monitor.Width && monitor.Height == source.Monitor.Height);
+            if (match is null)
+            {
+                remaining.Add(source);
+                continue;
+            }
+
+            available.Remove(match);
+            yield return (source, match);
+        }
+
+        for (int index = 0; index < remaining.Count && index < available.Count; index++)
+            yield return (remaining[index], available[index]);
     }
 
     private static SavedDraft SaveDraft(MonitorDraft draft) =>

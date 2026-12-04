@@ -279,8 +279,41 @@ internal static class StudioSmoke
         viewModel.UndoCommand.Execute(null);
         Require(viewModel.EditableDesign.Width == 79, "profile load preserves target history");
         viewModel.RedoCommand.Execute(null);
+
+        var otherComputer = viewModel.ProfileCards[1].Profile;
+        var reversedDisplays = otherComputer.Displays.Reverse().Select((display, index) =>
+            display with { Monitor = display.Monitor with { Id = $"external-{index}" } }).ToArray();
+        otherComputer = otherComputer with { Name = "Перенесённый", Displays = reversedDisplays };
+        var imported = RoundTripProfile(otherComputer);
+        viewModel.ImportProfile(imported);
+        var importedCard = viewModel.ProfileCards[^1];
+        Require(importedCard.Name == "Перенесённый" && importedCard.Profile.Id != imported.Id,
+            "import preserves named profile without replacing existing profiles");
+        viewModel.OpenProfileCommand.Execute(importedCard);
+        Require(viewModel.MonitorCards[0].Design.Width == 73 && viewModel.MonitorCards[1].Design.Width == 79,
+            "imported display settings map to matching display resolutions");
+        viewModel.OpenProfileCommand.Execute(viewModel.ProfileCards[0]);
+        viewModel.DeleteProfile(importedCard.Profile.Id);
         viewModel.SelectDisplayCommand.Execute(viewModel.MonitorCards[0]);
         await LayoutAsync(window);
+    }
+
+    private static WorkspaceProfile RoundTripProfile(WorkspaceProfile profile)
+    {
+        var temporary = Directory.CreateTempSubdirectory("WinTkaa-Profile-");
+        try
+        {
+            string path = Path.Combine(temporary.FullName, "profile.wintkaa-profile.json");
+            StudioWorkspaceProfileFile.Write(path, profile);
+            var imported = StudioWorkspaceProfileFile.Read(path);
+            Require(imported.Name == profile.Name && imported.Displays.SequenceEqual(profile.Displays),
+                "portable profile JSON round trip");
+            return imported;
+        }
+        finally
+        {
+            temporary.Delete(recursive: true);
+        }
     }
 
     private static PreviewZone FindCenterZone(FrameworkElement preview, Func<Point, PreviewZone?> locate)

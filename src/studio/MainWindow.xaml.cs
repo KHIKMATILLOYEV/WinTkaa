@@ -10,6 +10,7 @@ public partial class MainWindow : Window
 {
     public static RoutedCommand ManagePresetCommand { get; } = new();
     public static RoutedCommand ManageProfileCommand { get; } = new();
+    public static RoutedCommand ExportProfileCommand { get; } = new();
 
     private static readonly DependencyPropertyKey CompactNavigationPropertyKey =
         DependencyProperty.RegisterReadOnly(nameof(CompactNavigation), typeof(bool), typeof(MainWindow),
@@ -110,6 +111,48 @@ public partial class MainWindow : Window
             viewModel.DeleteProfile(card.Profile.Id);
         else
             viewModel.RenameProfile(card.Profile.Id, dialog.PresetName);
+    }
+
+    private void ImportProfile(object sender, RoutedEventArgs args)
+    {
+        if (DataContext is not StudioViewModel viewModel)
+            return;
+
+        var dialog = new OpenFileDialog
+        {
+            Title = viewModel.Text["ImportProfile"],
+            Filter = $"{viewModel.Text["ProfileFileType"]} (*.wintkaa-profile.json)|*.wintkaa-profile.json"
+        };
+        if (dialog.ShowDialog(this) != true)
+            return;
+
+        try { viewModel.ImportProfile(StudioWorkspaceProfileFile.Read(dialog.FileName)); }
+        catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            MessageBox.Show(this, viewModel.Text["ProfileImportError"], Title, MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private void ExportProfile(object sender, ExecutedRoutedEventArgs args)
+    {
+        if (DataContext is not StudioViewModel viewModel || args.Parameter is not WorkspaceProfileCard card)
+            return;
+
+        var dialog = new SaveFileDialog
+        {
+            Title = viewModel.Text["ExportProfile"],
+            FileName = "WinTkaa-Profile.wintkaa-profile.json",
+            DefaultExt = ".wintkaa-profile.json",
+            Filter = $"{viewModel.Text["ProfileFileType"]} (*.wintkaa-profile.json)|*.wintkaa-profile.json"
+        };
+        if (dialog.ShowDialog(this) != true)
+            return;
+
+        try { StudioWorkspaceProfileFile.Write(dialog.FileName, card.Profile); }
+        catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            MessageBox.Show(this, viewModel.Text["ProfileExportError"], Title, MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
     }
 
     private void ImportPreset(object sender, RoutedEventArgs args)

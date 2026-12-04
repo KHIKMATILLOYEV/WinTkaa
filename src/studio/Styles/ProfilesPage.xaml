@@ -45,9 +45,14 @@
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
 
-                                    <Button Content="{Binding DataContext.Text[OpenProfile], RelativeSource={RelativeSource AncestorType=Window}}"
-                                            Command="{Binding DataContext.OpenProfileCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                            CommandParameter="{Binding}" HorizontalAlignment="Left" Margin="0,7,0,0" />
+                                    <DockPanel LastChildFill="False" Margin="0,7,0,0">
+                                        <Button DockPanel.Dock="Left" Content="{Binding DataContext.Text[OpenProfile], RelativeSource={RelativeSource AncestorType=Window}}"
+                                                Command="{Binding DataContext.OpenProfileCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                CommandParameter="{Binding}" />
+                                        <Button DockPanel.Dock="Right" Content="{Binding DataContext.Text[ExportPreset], RelativeSource={RelativeSource AncestorType=Window}}"
+                                                Command="{x:Static local:MainWindow.ExportProfileCommand}" CommandParameter="{Binding}"
+                                                ToolTip="{Binding DataContext.Text[ExportProfile], RelativeSource={RelativeSource AncestorType=Window}}" />
+                                    </DockPanel>
                                 </StackPanel>
                             </Border>
                         </DataTemplate>
