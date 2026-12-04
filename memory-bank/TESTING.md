@@ -11,3 +11,5 @@
 
 - M03 проверяет совместимость версий, ошибки данных, кадрирование и таймаут. Windows CI проверяет процесс Core и три ответа для Studio. [M03](../docs/test-reports/M03.md)
 - M03 прошёл сквозной тест на Windows Server 2022 x64. Core и Studio обменялись тремя сообщениями в демонстрационном режиме, 13 xUnit-тестов в каждой конфигурации прошли. [Прогон](https://github.com/KHIKMATILLOYEV/WinTkaa/actions/runs/47179790546)
+
+- M04 прошёл Windows CI в Debug и Release на `bfac9b5`. Два новых CTest проверяют снимок и запуск Core с `--discover-taskbars`. Сценарии для Windows 11 и пределы проверки записаны в [M04](../docs/test-reports/M04.md).

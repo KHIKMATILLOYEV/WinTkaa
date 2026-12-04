@@ -5,13 +5,19 @@ target_link_libraries(wintkaa_contracts PUBLIC nlohmann_json::nlohmann_json)
 
 add_executable(WinTkaa.Core Main.cpp)
 target_link_libraries(WinTkaa.Core PRIVATE wintkaa_contracts)
+set(core_targets wintkaa_contracts WinTkaa.Core)
 if(WIN32)
+  add_library(wintkaa_shell_discovery STATIC shell/ShellDiscovery.cpp shell/ShellWatcher.cpp)
+  target_include_directories(wintkaa_shell_discovery PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
+  target_compile_definitions(wintkaa_shell_discovery PUBLIC WIN32_LEAN_AND_MEAN NOMINMAX _WIN32_WINNT=0x0A00)
+  target_link_libraries(wintkaa_shell_discovery PUBLIC nlohmann_json::nlohmann_json PRIVATE user32 wtsapi32)
+  list(APPEND core_targets wintkaa_shell_discovery)
+
   target_sources(WinTkaa.Core PRIVATE ipc/PipeServer.cpp)
-  target_compile_definitions(WinTkaa.Core PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX _WIN32_WINNT=0x0A00)
-  target_link_libraries(WinTkaa.Core PRIVATE advapi32)
+  target_link_libraries(WinTkaa.Core PRIVATE advapi32 wintkaa_shell_discovery)
 endif()
 
-foreach(target IN ITEMS wintkaa_contracts WinTkaa.Core)
+foreach(target IN LISTS core_targets)
   set_target_properties(${target} PROPERTIES
     CXX_STANDARD 23
     CXX_STANDARD_REQUIRED ON
