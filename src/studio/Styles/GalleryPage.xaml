@@ -1,0 +1,74 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:local="clr-namespace:WinTkaa.Studio">
+    <DataTemplate x:Key="GalleryPage">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <Border Style="{StaticResource Panel}" Padding="13,11" Margin="0,0,0,14">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="2*" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Margin="0,0,10,0">
+                        <TextBlock Text="{Binding Text[Search]}" Style="{StaticResource SectionLabel}" Margin="0,0,0,5" />
+                        <TextBox Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}"
+                                 AutomationProperties.Name="{Binding Text[Search]}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Margin="0,0,10,0">
+                        <TextBlock Text="{Binding Text[Family]}" Style="{StaticResource SectionLabel}" Margin="0,0,0,5" />
+                        <ComboBox ItemsSource="{Binding Families}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                                  SelectedValue="{Binding Family}" AutomationProperties.Name="{Binding Text[Family]}" />
+                    </StackPanel>
+                    <ToggleButton Grid.Column="2" VerticalAlignment="Bottom" Content="{Binding Text[Favorites]}"
+                                  IsChecked="{Binding FavoritesOnly}" />
+                </Grid>
+            </Border>
+
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <ItemsControl ItemsSource="{Binding Cards}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><WrapPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Style="{StaticResource Panel}" Margin="0,0,12,12" Width="235" Padding="9">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+                                    <Button Command="{Binding DataContext.OpenPresetCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                            CommandParameter="{Binding}" Padding="0" Background="Transparent" BorderBrush="Transparent"
+                                            ToolTip="{Binding DataContext.Text[OpenPreset], RelativeSource={RelativeSource AncestorType=Window}}"
+                                            AutomationProperties.Name="{Binding Name}" HorizontalContentAlignment="Stretch">
+                                        <local:PreviewSurface Height="110" Design="{Binding Design}" Thumbnail="True" />
+                                    </Button>
+                                    <DockPanel Grid.Row="1" Margin="4,7,1,1">
+                                        <Button DockPanel.Dock="Right" Content="{Binding Star}" FontSize="18" Width="32" MinHeight="31"
+                                                Padding="0" Foreground="{DynamicResource AccentBrush}"
+                                                Command="{Binding DataContext.ToggleFavoriteCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                CommandParameter="{Binding}"
+                                                ToolTip="{Binding DataContext.Text[FavoritePreset], RelativeSource={RelativeSource AncestorType=Window}}"
+                                                AutomationProperties.Name="{Binding DataContext.Text[FavoritePreset], RelativeSource={RelativeSource AncestorType=Window}}" />
+                                        <StackPanel VerticalAlignment="Center" Margin="0,0,4,0">
+                                            <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding Category}" FontSize="12" Style="{StaticResource MutedText}" Margin="0,3,0,0" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+            <TextBlock Grid.Row="1" Text="{Binding Text[Empty]}" Style="{StaticResource MutedText}"
+                       HorizontalAlignment="Center" VerticalAlignment="Center"
+                       Visibility="{Binding HasNoCards, Converter={StaticResource Visible}}" />
+        </Grid>
+    </DataTemplate>
+</ResourceDictionary>

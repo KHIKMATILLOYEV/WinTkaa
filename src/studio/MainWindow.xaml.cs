@@ -5,8 +5,17 @@ namespace WinTkaa.Studio;
 
 public partial class MainWindow : Window
 {
-    public MainWindow()
+    public MainWindow() => InitializeComponent();
+
+    private void MinimizeWindow(object sender, RoutedEventArgs args) => SystemCommands.MinimizeWindow(this);
+
+    private void ToggleMaximizeWindow(object sender, RoutedEventArgs args)
     {
-        InitializeComponent();
+        if (WindowState == WindowState.Maximized)
+            SystemCommands.RestoreWindow(this);
+        else
+            SystemCommands.MaximizeWindow(this);
     }
+
+    private void CloseWindow(object sender, RoutedEventArgs args) => SystemCommands.CloseWindow(this);
 }

@@ -33,6 +33,8 @@ jobs:
       - name: Build Core and Studio
         run: .\tools\build.ps1 -Configuration ${{ matrix.configuration }}
       - name: Run smoke checks
+        env:
+          WINTKAA_STUDIO_CAPTURE_DIR: ${{ matrix.configuration == 'Release' && format('{0}/out/studio-captures', github.workspace) || '' }}
         run: .\tools\test.ps1 -Configuration ${{ matrix.configuration }}
       - name: Prepare Core for Windows acceptance testing
         if: matrix.configuration == 'Release'
@@ -57,4 +59,44 @@ jobs:
         with:
           name: WinTkaa-Core-Windows-x64-QA
           path: out/windows-qa/
+          if-no-files-found: error
+      - name: Prepare standalone Studio preview
+        if: matrix.configuration == 'Release'
+        run: |
+          $studio = Join-Path $PWD 'out/studio-preview'
+          dotnet publish .\src\studio\WinTkaa.Studio.csproj -c Release -r win-x64 --self-contained true -p:RestoreLockedMode=true -o $studio
+          if ($LASTEXITCODE -ne 0) { throw "Studio publish failed ($LASTEXITCODE)." }
+          Copy-Item -LiteralPath .\out\native\windows-x64\src\core\Release\WinTkaa.Core.exe, .\LICENSE -Destination $studio
+          Copy-Item -LiteralPath .\out\native\windows-x64\_deps\nlohmann_json-src\LICENSE.MIT -Destination (Join-Path $studio 'LICENSE.nlohmann-json.txt')
+          $nuget = if ($env:NUGET_PACKAGES) { $env:NUGET_PACKAGES } else { Join-Path $env:USERPROFILE '.nuget/packages' }
+          $toolkit = Join-Path $nuget 'communitytoolkit.mvvm/8.4.2'
+          Copy-Item -LiteralPath (Join-Path $toolkit 'License.md') -Destination (Join-Path $studio 'LICENSE.CommunityToolkit.Mvvm.md')
+          Copy-Item -LiteralPath (Join-Path $toolkit 'ThirdPartyNotices.txt') -Destination (Join-Path $studio 'ThirdPartyNotices.CommunityToolkit.Mvvm.txt')
+          @(
+            'WinTkaa Studio preview for Windows x64'
+            'Extract the entire folder and start WinTkaa.exe.'
+            'Editor changes are rendered in the preview. Core runs in simulation mode.'
+            "Source: $env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/tree/$env:GITHUB_SHA"
+          ) | Set-Content -LiteralPath (Join-Path $studio 'README.txt') -Encoding Ascii
+          $env:WINTKAA_STUDIO_CAPTURE_DIR = ''
+          $process = Start-Process -FilePath (Join-Path $studio 'WinTkaa.exe') -ArgumentList '--smoke-test' -PassThru -RedirectStandardError .\out\studio-preview-smoke.log
+          if (-not $process.WaitForExit(45000)) {
+            if (-not $process.HasExited) { $process.Kill() }
+            throw 'Standalone Studio smoke timed out.'
+          }
+          Get-Content -LiteralPath .\out\studio-preview-smoke.log
+          if ($process.ExitCode -ne 0) { throw "Standalone Studio smoke failed ($($process.ExitCode))." }
+      - name: Upload Studio captures
+        if: matrix.configuration == 'Release'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: WinTkaa-Studio-Captures
+          path: out/studio-captures/
+          if-no-files-found: error
+      - name: Upload Windows x64 standalone Studio preview
+        if: matrix.configuration == 'Release'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: WinTkaa-Studio-Preview-Windows-x64
+          path: out/studio-preview/
           if-no-files-found: error

@@ -1,0 +1,146 @@
+// SPDX-License-Identifier: GPL-3.0-only
+using System.Diagnostics;
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+
+namespace WinTkaa.Studio;
+
+internal static class StudioSmoke
+{
+    public static async Task RunAsync(MainWindow window, StudioViewModel viewModel, string? captures)
+    {
+        await viewModel.RefreshAsync();
+        Require(Environment.Is64BitProcess && window.IsInitialized &&
+                window.Content is FrameworkElement && window.Title == "WinTkaa Studio", "window initialization");
+        Require(viewModel.Connected && viewModel.Monitors.Length == 2, "mock Core exchange");
+
+        window.ShowActivated = false;
+        window.ShowInTaskbar = false;
+        window.WindowStartupLocation = WindowStartupLocation.Manual;
+        window.Left = -10000;
+        window.Top = -10000;
+        window.Show();
+        await LayoutAsync(window);
+
+        var surface = Descendants(window).OfType<PreviewSurface>().Single(view => view.IsVisible);
+        Require(surface.ActualWidth > 300 && surface.ActualHeight > 240 &&
+                surface.Design == PreviewCatalog.Default.Design, "editor layout and initial preview binding");
+        var firstMonitor = viewModel.Monitors[0];
+        var secondMonitor = viewModel.Monitors[1];
+        viewModel.Zones[0].Opacity = 0;
+        viewModel.Zones[1].Opacity = 45;
+        viewModel.Zones[2].Opacity = 100;
+        viewModel.Zones[1].Tint = "#4EA2C7";
+        viewModel.Width = 73;
+        viewModel.Radius = 26;
+        viewModel.Gap = 13;
+        Require(surface.Design is { Width: 73, Radius: 26, Gap: 13,
+                Left.Opacity: 0, Center.Opacity: 45, Right.Opacity: 100 } &&
+                surface.Design.Center.Color == Color.FromRgb(0x4E, 0xA2, 0xC7), "preview updates from inspector");
+        viewModel.SelectedMonitor = secondMonitor;
+        Require(surface.Design == PreviewCatalog.Default.Design, "independent preview per display");
+        viewModel.SelectedMonitor = firstMonitor;
+        Require(surface.Design is { Width: 73, Center.Opacity: 45 }, "display draft restored");
+        viewModel.Compare = true;
+        Require(surface.Design == PreviewCatalog.ReferenceDesign, "reference comparison");
+        viewModel.Compare = false;
+        Require(surface.Design is { Width: 73 }, "exit comparison restores draft");
+        viewModel.ResetCommand.Execute(null);
+        Require(surface.Design == PreviewCatalog.Default.Design, "reset to preset");
+        Save(window, captures, "Editor-2D.png");
+
+        viewModel.Use3D = true;
+        viewModel.Rotation = 22;
+        await LayoutAsync(window);
+        var scene = Descendants(window).OfType<MonitorScene3D>().Single(view => view.IsVisible);
+        Require(!surface.IsVisible && scene.Design == PreviewCatalog.Default.Design &&
+                scene.Angle == 22 && scene.Content is Viewport3D, "3D model bindings");
+        Save(window, captures, "Editor-3D.png");
+        viewModel.Use3D = false;
+
+        viewModel.NavigateCommand.Execute(StudioPage.Gallery);
+        await LayoutAsync(window);
+        Require(viewModel.Cards.Length == 60 && viewModel.Cards.Select(card => card.Preset.Id)
+                    .Distinct().Count() == 60 &&
+                Descendants(window).OfType<PreviewSurface>().Any(view => view.Thumbnail && view.IsVisible),
+            "unique catalog and gallery visuals");
+        Save(window, captures, "Gallery.png");
+        viewModel.Family = "Dock";
+        Require(viewModel.Cards.Length == 6, "category filter");
+        viewModel.Search = "split";
+        Require(viewModel.Cards is [{ Preset.Id: "split-dock" }], "combined preset search");
+        var favorite = viewModel.Cards[0];
+        viewModel.ToggleFavoriteCommand.Execute(favorite);
+        viewModel.Search = "";
+        viewModel.FavoritesOnly = true;
+        Require(viewModel.Cards is [{ IsFavorite: true }], "favorites filter");
+        viewModel.Search = "missing preset";
+        Require(viewModel.HasNoCards, "empty search");
+        viewModel.OpenPresetCommand.Execute(favorite);
+        Require(viewModel.IsEditor && surface.Design == favorite.Design, "open preset in editor");
+
+        viewModel.NavigateCommand.Execute(StudioPage.Settings);
+        viewModel.Language = StudioLanguage.Uzbek;
+        viewModel.Theme = StudioTheme.Light;
+        await LayoutAsync(window);
+        Require(viewModel.PageTitle == "Studio sozlamalari" &&
+                window.TryFindResource("StudioPalette") is StudioTheme.Light &&
+                Descendants(window).OfType<ComboBox>().Count(control => control.IsVisible) == 2,
+            "settings, language and theme");
+        Save(window, captures, "Settings-Light-UZ.png");
+        viewModel.Theme = StudioTheme.Contrast;
+        viewModel.Language = StudioLanguage.English;
+        viewModel.NavigateCommand.Execute(StudioPage.Editor);
+        window.Width = window.MinWidth;
+        window.Height = window.MinHeight;
+        await LayoutAsync(window);
+        Require(viewModel.PageTitle == "Taskbar editor" && surface.IsVisible &&
+                window.TryFindResource("StudioPalette") is StudioTheme.Contrast,
+            "compact high contrast editor");
+        Save(window, captures, "Editor-Compact-Contrast.png");
+
+        Trace.WriteLine("PASS Studio editor, display drafts, 2D and 3D, preset gallery, comparison and preferences");
+    }
+
+    private static async Task LayoutAsync(Window window)
+    {
+        await window.Dispatcher.InvokeAsync(window.UpdateLayout, DispatcherPriority.Loaded);
+    }
+
+    private static void Save(Window window, string? directory, string name)
+    {
+        if (string.IsNullOrWhiteSpace(directory))
+            return;
+
+        Directory.CreateDirectory(directory);
+        var root = (FrameworkElement)window.Content;
+        var bitmap = new RenderTargetBitmap((int)Math.Ceiling(root.ActualWidth),
+            (int)Math.Ceiling(root.ActualHeight), 96, 96, PixelFormats.Pbgra32);
+        bitmap.Render(root);
+        var png = new PngBitmapEncoder();
+        png.Frames.Add(BitmapFrame.Create(bitmap));
+        using var file = File.Create(Path.Combine(directory, name));
+        png.Save(file);
+    }
+
+    private static IEnumerable<DependencyObject> Descendants(DependencyObject parent)
+    {
+        for (int index = 0; index < VisualTreeHelper.GetChildrenCount(parent); index++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, index);
+            yield return child;
+            foreach (var descendant in Descendants(child))
+                yield return descendant;
+        }
+    }
+
+    private static void Require(bool condition, string check)
+    {
+        if (!condition)
+            throw new InvalidOperationException($"Studio smoke failed: {check}.");
+    }
+}
