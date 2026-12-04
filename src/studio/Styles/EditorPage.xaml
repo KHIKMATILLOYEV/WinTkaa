@@ -39,7 +39,6 @@
                                 <RowDefinition Height="Auto" />
                                 <RowDefinition Height="*" />
                                 <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
                             </Grid.RowDefinitions>
 
                             <Grid Margin="13,12,13,0">
@@ -67,7 +66,7 @@
                                                   Angle="{Binding Rotation, Mode=TwoWay}" Margin="7"
                                                   Visibility="{Binding Use3D, Converter={StaticResource Visible}}" />
                             <Grid Grid.Row="2" Margin="12,0,12,9"
-                                  Visibility="{Binding Use2D, Converter={StaticResource Visible}}">
+                                  Visibility="{Binding ShowDetail, Converter={StaticResource Visible}}">
                                 <Grid.RowDefinitions>
                                     <RowDefinition Height="Auto" />
                                     <RowDefinition Height="53" />
@@ -77,9 +76,21 @@
                                 <local:PreviewSurface Grid.Row="1" Design="{Binding SceneDesign}" Backdrop="{Binding Backdrop}"
                                                       Detail="True" />
                             </Grid>
-                            <TextBlock Grid.Row="3" Text="{Binding Text[Before]}" Style="{StaticResource SectionLabel}"
-                                       Margin="12,0,12,10" HorizontalAlignment="Center"
-                                       Visibility="{Binding Compare, Converter={StaticResource Visible}}" />
+                            <UniformGrid Grid.Row="2" Columns="2" Margin="12,0,12,9"
+                                         Visibility="{Binding Compare, Converter={StaticResource Visible}}">
+                                <StackPanel Margin="0,0,4,0">
+                                    <TextBlock Text="{Binding Text[Before]}" Style="{StaticResource SectionLabel}"
+                                               HorizontalAlignment="Center" />
+                                    <local:PreviewSurface Design="{Binding SceneDesign}" Backdrop="{Binding Backdrop}"
+                                                          Height="47" Detail="True" />
+                                </StackPanel>
+                                <StackPanel Margin="4,0,0,0">
+                                    <TextBlock Text="{Binding Text[DraftView]}" Style="{StaticResource SectionLabel}"
+                                               HorizontalAlignment="Center" Foreground="{DynamicResource AccentBrush}" />
+                                    <local:PreviewSurface Design="{Binding EditableDesign}" Backdrop="{Binding Backdrop}"
+                                                          Height="47" Detail="True" />
+                                </StackPanel>
+                            </UniformGrid>
                         </Grid>
                     </Border>
 

@@ -3,7 +3,10 @@ using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Automation.Peers;
+using System.Windows.Automation.Provider;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -41,8 +44,8 @@ internal static class StudioSmoke
         var firstMonitor = viewModel.Monitors[0];
         var secondMonitor = viewModel.Monitors[1];
         var detail = Descendants(window).OfType<PreviewSurface>().Single(view => view.IsVisible && view.Detail);
-        viewModel.Zones[0].Opacity = 0;
-        viewModel.Zones[1].Opacity = 45;
+        SetOpacity(window, viewModel.Zones[0], 0);
+        SetOpacity(window, viewModel.Zones[1], 45);
         viewModel.Zones[2].Opacity = 100;
         viewModel.Zones[1].Tint = "#4EA2C7";
         viewModel.Width = 73;
@@ -82,11 +85,18 @@ internal static class StudioSmoke
         Require(surface.Design == PreviewCatalog.Default.Design, "undo copied preview on destination");
         viewModel.SelectedMonitor = firstMonitor;
         Require(surface.Design == cards[0].Design, "copy leaves source preview intact");
-        viewModel.Compare = true;
-        Require(surface.Design == PreviewCatalog.ReferenceDesign, "reference comparison");
-        viewModel.Zones[1].IsTintPickerOpen = true;
+        var compareButton = Descendants(window).OfType<ToggleButton>().Single(control =>
+            control.IsVisible && Equals(control.Content, viewModel.Text["Compare"]));
+        var comparePeer = new ToggleButtonAutomationPeer(compareButton);
+        ((IToggleProvider)comparePeer.GetPattern(PatternInterface.Toggle)).Toggle();
+        await LayoutAsync(window);
+        var comparison = Descendants(window).OfType<PreviewSurface>().Where(view => view.IsVisible && view.Detail).ToArray();
+        Require(surface.Design == PreviewCatalog.ReferenceDesign && comparison.Length == 2 &&
+                comparison.Any(view => view.Design == viewModel.EditableDesign) &&
+                comparison.Any(view => view.Design == PreviewCatalog.ReferenceDesign), "side-by-side reference comparison");
+        await SaveAsync(window, captures, "Compare.png");
         var tint = viewModel.Zones[1].TintChoices[6];
-        viewModel.Zones[1].SelectTintCommand.Execute(tint);
+        await ChooseTintAsync(window, viewModel.Zones[1], tint);
         Require(!viewModel.Compare && !viewModel.Zones[1].IsTintPickerOpen && surface.Design is { Width: 73 } &&
                 viewModel.Zones[1].Tint == tint.Hex, "editing a tint exits comparison and updates the preview");
         viewModel.ResetCommand.Execute(null);
@@ -124,7 +134,12 @@ internal static class StudioSmoke
         Require(viewModel.Cards is [{ IsFavorite: true }], "favorites filter");
         viewModel.Search = "missing preset";
         Require(viewModel.HasNoCards, "empty search");
-        viewModel.OpenPresetCommand.Execute(favorite);
+        viewModel.Search = "";
+        await LayoutAsync(window);
+        var openButton = Descendants(window).OfType<Button>().Single(button => button.IsVisible &&
+            button.Command == viewModel.OpenPresetCommand &&
+            button.CommandParameter is PresetCard card && card.Preset.Id == favorite.Preset.Id);
+        await InvokeAsync(window, openButton);
         Require(viewModel.IsEditor && surface.Design == favorite.Design, "open preset in editor");
 
         viewModel.NavigateCommand.Execute(StudioPage.Settings);
@@ -146,12 +161,44 @@ internal static class StudioSmoke
         await LayoutAsync(window);
         Require(viewModel.PageTitle == "Taskbar editor" && surface.IsVisible && window.CompactNavigation &&
                 Descendants(window).OfType<TextBlock>().Any(block => block.Text == "Workspace" && !block.IsVisible) &&
+                Descendants(window).OfType<Grid>().Any(grid => grid.Name == "WorkspaceGrid" &&
+                    grid.ColumnDefinitions[0].ActualWidth == 72) &&
                 window.TryFindResource("StudioPalette") is StudioTheme.Contrast,
             "compact high contrast editor");
         await SaveAsync(window, captures, "Editor-Compact-Contrast.png");
 
         VerifyPresetFiles(viewModel);
         Trace.WriteLine("PASS Studio editor, display drafts, 2D and 3D, preset gallery, comparison and preferences");
+    }
+
+    private static void SetOpacity(Window window, ZoneEditor zone, double opacity)
+    {
+        var slider = Descendants(window).OfType<Slider>().Single(control => control.IsVisible &&
+            ReferenceEquals(control.DataContext, zone));
+        var peer = new SliderAutomationPeer(slider);
+        var range = (IRangeValueProvider)peer.GetPattern(PatternInterface.RangeValue);
+        range.SetValue(opacity);
+    }
+
+    private static async Task ChooseTintAsync(Window window, ZoneEditor zone, TintChoice tint)
+    {
+        var toggle = Descendants(window).OfType<ToggleButton>().Single(control => control.IsVisible &&
+            control.Name == "TintPicker" && ReferenceEquals(control.DataContext, zone));
+        var peer = new ToggleButtonAutomationPeer(toggle);
+        ((IToggleProvider)peer.GetPattern(PatternInterface.Toggle)).Toggle();
+        await LayoutAsync(window);
+
+        var popup = Descendants(window).OfType<Popup>().Single(control => control.IsOpen &&
+            ReferenceEquals(control.DataContext, zone));
+        var choice = Descendants(popup.Child).OfType<Button>().Single(button => Equals(button.CommandParameter, tint));
+        await InvokeAsync(window, choice);
+    }
+
+    private static async Task InvokeAsync(Window window, Button button)
+    {
+        var peer = new ButtonAutomationPeer(button);
+        ((IInvokeProvider)peer.GetPattern(PatternInterface.Invoke)).Invoke();
+        await window.Dispatcher.InvokeAsync(window.UpdateLayout, DispatcherPriority.ApplicationIdle);
     }
 
     private static void VerifyPresetFiles(StudioViewModel viewModel)

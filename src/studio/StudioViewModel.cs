@@ -329,6 +329,7 @@ internal sealed class StudioViewModel : ObservableObject
             if (!SetProperty(ref use3D, value))
                 return;
             OnPropertyChanged(nameof(Use2D));
+            OnPropertyChanged(nameof(ShowDetail));
             SavePreferences();
         }
     }
@@ -388,8 +389,17 @@ internal sealed class StudioViewModel : ObservableObject
     public bool Compare
     {
         get => compare;
-        set { if (SetProperty(ref compare, value)) OnPropertyChanged(nameof(SceneDesign)); }
+        set
+        {
+            if (SetProperty(ref compare, value))
+            {
+                OnPropertyChanged(nameof(SceneDesign));
+                OnPropertyChanged(nameof(ShowDetail));
+            }
+        }
     }
+
+    public bool ShowDetail => Use2D && !Compare;
 
     private IEnumerable<StudioPreset> AllPresets => PreviewCatalog.Presets.Concat(userPresets);
     public PreviewDesign EditableDesign => design;
@@ -582,6 +592,7 @@ internal sealed class StudioViewModel : ObservableObject
         if (previous == value)
             return;
         OnPropertyChanged(nameof(SceneDesign));
+        OnPropertyChanged(nameof(EditableDesign));
         if (previous.Width != value.Width) OnPropertyChanged(nameof(Width));
         if (previous.Radius != value.Radius) OnPropertyChanged(nameof(Radius));
         if (previous.Gap != value.Gap) OnPropertyChanged(nameof(Gap));

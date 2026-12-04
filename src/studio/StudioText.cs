@@ -35,6 +35,7 @@ internal sealed class StudioText(StudioLanguage language)
         ["Offline"] = ("Локальный режим", "Offline preview", "Mahalliy rejim"),
         ["Retry"] = ("Обновить дисплеи", "Refresh displays", "Displeylarni yangilash"),
         ["Before"] = ("Эталонный вид", "Reference view", "Namunaviy ko‘rinish"),
+        ["DraftView"] = ("Черновик", "Draft", "Qoralama"),
         ["Compare"] = ("Сравнить", "Compare", "Solishtirish"),
         ["Rotate"] = ("Поворот", "Rotation", "Burilish"),
         ["Inspector"] = ("Параметры панели", "Taskbar properties", "Panel parametrlari"),

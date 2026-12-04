@@ -383,8 +383,14 @@ public sealed class MonitorScene3D : ContentControl
 
     private void UpdateTexture()
     {
-        if (Design is { } design && IsVisible)
-            display.Material = new EmissiveMaterial(DesktopArt.Texture(design, Backdrop));
+        if (Design is not { } design || !IsVisible)
+            return;
+
+        var screen = new MaterialGroup();
+        screen.Children.Add(new DiffuseMaterial(Brushes.Black));
+        screen.Children.Add(new EmissiveMaterial(DesktopArt.Texture(design, Backdrop)));
+        screen.Freeze();
+        display.Material = screen;
     }
 
     private void UpdateRotation() => rotation.Angle = Angle;
