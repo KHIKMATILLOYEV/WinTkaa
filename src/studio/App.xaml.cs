@@ -11,6 +11,7 @@ public partial class App : Application
 {
     private readonly CancellationTokenSource lifetime = new();
     private CoreProcessTransport? transport;
+    private StudioViewModel? activeViewModel;
 
     protected override async void OnStartup(StartupEventArgs args)
     {
@@ -22,6 +23,7 @@ public partial class App : Application
         transport = new CoreProcessTransport();
         var client = new CoreClient(transport, TimeSpan.FromSeconds(8));
         var viewModel = new StudioViewModel(client, lifetime.Token, savePreferences: !smoke);
+        activeViewModel = viewModel;
         StudioPalette.Apply(viewModel.Theme);
         viewModel.PropertyChanged += (_, change) =>
         {
@@ -56,6 +58,7 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs args)
     {
+        activeViewModel?.FlushPreferences();
         lifetime.Cancel();
         transport?.Dispose();
         lifetime.Dispose();

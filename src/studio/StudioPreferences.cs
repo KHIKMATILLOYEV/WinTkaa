@@ -14,16 +14,19 @@ internal sealed record StudioPreferences
     public bool Use3D { get; init; }
     public PreviewBackdrop Backdrop { get; init; }
     public string[] Favorites { get; init; } = [];
+    public string? SelectedMonitorId { get; init; }
+    public Dictionary<string, SavedDraft> Drafts { get; init; } = new(StringComparer.Ordinal);
+    public SavedPreset[] Presets { get; init; } = [];
 
     private static string FilePath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "WinTkaa", "Studio", "preferences.json");
 
-    public static StudioPreferences Load()
+    public static StudioPreferences Load(string? path = null)
     {
         try
         {
-            var settings = JsonSerializer.Deserialize<StudioPreferences>(File.ReadAllText(FilePath));
+            var settings = JsonSerializer.Deserialize<StudioPreferences>(File.ReadAllText(path ?? FilePath));
             return settings is not null && Enum.IsDefined(settings.Language) && Enum.IsDefined(settings.Theme) &&
                 Enum.IsDefined(settings.Backdrop) ? settings : new StudioPreferences();
         }
@@ -33,14 +36,15 @@ internal sealed record StudioPreferences
         }
     }
 
-    public void Save()
+    public void Save(string? path = null)
     {
-        string temporaryPath = FilePath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        path ??= FilePath;
+        string temporaryPath = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             File.WriteAllText(temporaryPath, JsonSerializer.Serialize(this));
-            File.Move(temporaryPath, FilePath, overwrite: true);
+            File.Move(temporaryPath, path, overwrite: true);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {

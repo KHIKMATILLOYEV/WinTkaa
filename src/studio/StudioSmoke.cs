@@ -122,7 +122,45 @@ internal static class StudioSmoke
             "compact high contrast editor");
         await SaveAsync(window, captures, "Editor-Compact-Contrast.png");
 
+        VerifyPresetFiles(viewModel);
         Trace.WriteLine("PASS Studio editor, display drafts, 2D and 3D, preset gallery, comparison and preferences");
+    }
+
+    private static void VerifyPresetFiles(StudioViewModel viewModel)
+    {
+        var temporary = Directory.CreateTempSubdirectory("WinTkaa-Studio-");
+        try
+        {
+            var sample = viewModel.EditableDesign with { Finish = PreviewFinish.Glass, Height = 68 };
+            const string name = "Вечер / Oqshom";
+            string path = Path.Combine(temporary.FullName, "edited.wintkaa.json");
+            StudioPresetFile.Write(path, name, sample);
+            var parsed = StudioPresetFile.Read(path);
+            Require(parsed == (name, sample), "preset import/export round trip");
+            viewModel.AddPreset(parsed.Name, parsed.Design);
+            viewModel.Family = "Custom";
+            Require(viewModel.Cards is [{ IsCurrent: true }] && viewModel.PresetName == name &&
+                    viewModel.EditableDesign == sample, "custom preset added to gallery");
+
+            string preferencesPath = Path.Combine(temporary.FullName, "preferences.json");
+            viewModel.CreatePreferencesSnapshot().Save(preferencesPath);
+            var restored = StudioPreferences.Load(preferencesPath);
+            var current = viewModel.SelectedMonitor!;
+            Require(restored.SelectedMonitorId == current.Id && restored.Drafts.Count >= 2 &&
+                    restored.Drafts[current.Id].Design.ToDesign() == sample &&
+                    restored.Presets is [{ Name: name }] && restored.Presets[0].Design.ToDesign() == sample,
+                "persistent previews and user presets");
+
+            File.WriteAllText(path, "{\"schemaVersion\":2}");
+            bool rejected = false;
+            try { StudioPresetFile.Read(path); }
+            catch (InvalidDataException) { rejected = true; }
+            Require(rejected, "invalid preset rejected");
+        }
+        finally
+        {
+            temporary.Delete(recursive: true);
+        }
     }
 
     private static async Task LayoutAsync(Window window)

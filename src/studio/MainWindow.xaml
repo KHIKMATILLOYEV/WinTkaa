@@ -12,6 +12,11 @@
         <shell:WindowChrome GlassFrameThickness="0" CornerRadius="0"
                             ResizeBorderThickness="7" CaptionHeight="56" />
     </shell:WindowChrome.WindowChrome>
+    <Window.InputBindings>
+        <KeyBinding Modifiers="Control" Key="D1" Command="{Binding NavigateCommand}" CommandParameter="{x:Static local:StudioPage.Editor}" />
+        <KeyBinding Modifiers="Control" Key="D2" Command="{Binding NavigateCommand}" CommandParameter="{x:Static local:StudioPage.Gallery}" />
+        <KeyBinding Modifiers="Control" Key="D3" Command="{Binding NavigateCommand}" CommandParameter="{x:Static local:StudioPage.Settings}" />
+    </Window.InputBindings>
     <Window.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
@@ -159,8 +164,19 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
-                <TextBlock Text="{Binding PageTitle}" AutomationProperties.HeadingLevel="Level1"
-                           FontSize="30" FontWeight="SemiBold" Margin="0,0,0,19" />
+                <DockPanel Margin="0,0,0,19">
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button Content="{Binding Text[ImportPreset]}" Click="ImportPreset"
+                                Visibility="{Binding IsGallery, Converter={StaticResource Visible}}" />
+                        <Button Content="{Binding Text[ExportPreset]}" Click="ExportPreset" Margin="0,0,7,0"
+                                Visibility="{Binding IsEditor, Converter={StaticResource Visible}}" />
+                        <Button Content="{Binding Text[SavePreset]}" Click="SavePreset"
+                                Background="{DynamicResource AccentSurfaceBrush}" BorderBrush="{DynamicResource AccentBrush}"
+                                Visibility="{Binding IsEditor, Converter={StaticResource Visible}}" />
+                    </StackPanel>
+                    <TextBlock Text="{Binding PageTitle}" AutomationProperties.HeadingLevel="Level1"
+                               FontSize="30" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                </DockPanel>
                 <ContentControl Grid.Row="1" Content="{Binding}" ContentTemplate="{StaticResource EditorPage}"
                                 HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
                                 Visibility="{Binding IsEditor, Converter={StaticResource Visible}}" />

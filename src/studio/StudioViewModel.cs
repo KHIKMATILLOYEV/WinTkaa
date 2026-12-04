@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json;
 using System.Windows.Media;
+using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using WinTkaa.Contracts;
@@ -139,7 +140,10 @@ internal sealed class StudioViewModel : ObservableObject
 
     private readonly CoreClient client;
     private readonly CancellationToken lifetime;
-    private readonly bool savePreferences;
+    private readonly DispatcherTimer? preferenceTimer;
+    private readonly List<StudioPreset> userPresets = [];
+    private string? selectedMonitorId;
+    private bool preferencesPending;
     private readonly Dictionary<string, MonitorDraft> drafts = new(StringComparer.Ordinal);
     private readonly HashSet<string> favorites;
     private StudioPage page;
@@ -152,6 +156,7 @@ internal sealed class StudioViewModel : ObservableObject
     private bool showShape;
     private bool connecting;
     private double rotation = -12;
+    private CoreMonitor[] coreMonitors = [];
     private StudioMonitor[] monitors = [];
     private StudioMonitor? selectedMonitor;
     private StudioPreset preset = PreviewCatalog.Default;
@@ -165,13 +170,19 @@ internal sealed class StudioViewModel : ObservableObject
     {
         this.client = client;
         this.lifetime = lifetime;
-        this.savePreferences = savePreferences;
+        if (savePreferences)
+        {
+            preferenceTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(450) };
+            preferenceTimer.Tick += (_, _) => FlushPreferences();
+        }
         var options = savePreferences ? StudioPreferences.Load() : new StudioPreferences { Theme = StudioTheme.Dark };
         language = options.Language;
         theme = options.Theme;
         use3D = options.Use3D;
         backdrop = options.Backdrop;
         favorites = new HashSet<string>(options.Favorites ?? [], StringComparer.Ordinal);
+        RestoreDesigns(options);
+        selectedMonitorId = options.SelectedMonitorId;
         text = new StudioText(language);
         Zones =
         [
@@ -200,7 +211,6 @@ internal sealed class StudioViewModel : ObservableObject
             SavePreferences();
         });
         ResetCommand = new RelayCommand(() => LoadDraft(preset, preset.Design));
-        SetMonitors([]);
         RefreshLocalizedLabels();
     }
 
@@ -250,6 +260,11 @@ internal sealed class StudioViewModel : ObservableObject
                 LoadDraft(draft.Preset, draft.Design);
             else
                 LoadDraft(PreviewCatalog.Default, PreviewCatalog.Default.Design);
+            if (value.Id != "local" && value.Id != selectedMonitorId)
+            {
+                selectedMonitorId = value.Id;
+                SavePreferences();
+            }
         }
     }
 
@@ -305,7 +320,7 @@ internal sealed class StudioViewModel : ObservableObject
     public StudioChoice<StudioTheme>[] Themes => Enum.GetValues<StudioTheme>()
         .Select(value => new StudioChoice<StudioTheme>(value, text[value.ToString()])).ToArray();
 
-    public StudioChoice<string>[] Families => PreviewCatalog.Presets.Select(item => item.Family)
+    public StudioChoice<string>[] Families => AllPresets.Select(item => item.Family)
         .Distinct().Prepend("All").Select(value => new StudioChoice<string>(value, text[value])).ToArray();
 
     public string? Family
@@ -340,6 +355,8 @@ internal sealed class StudioViewModel : ObservableObject
         set { if (SetProperty(ref compare, value)) OnPropertyChanged(nameof(SceneDesign)); }
     }
 
+    private IEnumerable<StudioPreset> AllPresets => PreviewCatalog.Presets.Concat(userPresets);
+    public PreviewDesign EditableDesign => design;
     public PreviewDesign SceneDesign => compare ? PreviewCatalog.ReferenceDesign : design;
     public double Width { get => design.Width; set => UpdateDesign(design with { Width = value }); }
     public double Radius { get => design.Radius; set => UpdateDesign(design with { Radius = value }); }
@@ -359,15 +376,16 @@ internal sealed class StudioViewModel : ObservableObject
 
             await client.GetCapabilitiesAsync(lifetime);
             var snapshot = await client.ListMonitorsAsync(lifetime);
-            SetMonitors(snapshot.Monitors.Select(monitor =>
-                new StudioMonitor(monitor.Id, $"{monitor.Label}  ·  {monitor.Width} × {monitor.Height}")).ToArray());
+            coreMonitors = snapshot.Monitors;
+            RefreshMonitorLabels();
             Connected = true;
             WriteEvent("connection_ready");
         }
         catch (CoreProtocolException exception)
         {
             Connected = false;
-            SetMonitors([]);
+            coreMonitors = [];
+            RefreshMonitorLabels();
             WriteEvent("connection_failed", exception.Code.ToString(), exception.InnerException?.GetType().Name);
         }
         catch (OperationCanceledException) when (lifetime.IsCancellationRequested)
@@ -382,11 +400,17 @@ internal sealed class StudioViewModel : ObservableObject
         }
     }
 
-    private void SetMonitors(StudioMonitor[] list)
+    private void RefreshMonitorLabels()
     {
+        StudioMonitor[] list = coreMonitors.Select((monitor, index) =>
+        {
+            string label = monitor.Primary ? text["PrimaryDisplay"]
+                : string.Format(CultureInfo.CurrentCulture, text["NumberedDisplay"], index + 1);
+            return new StudioMonitor(monitor.Id, $"{label}  ·  {monitor.Width} × {monitor.Height}");
+        }).ToArray();
         if (list.Length == 0)
             list = [new StudioMonitor("local", text["OfflineMonitor"])];
-        string? previousId = selectedMonitor?.Id;
+        string? previousId = selectedMonitorId ?? selectedMonitor?.Id;
         Monitors = list;
         SelectedMonitor = list.FirstOrDefault(monitor => monitor.Id == previousId) ?? list[0];
     }
@@ -418,7 +442,14 @@ internal sealed class StudioViewModel : ObservableObject
         var previous = design;
         design = value;
         if (selectedMonitor is not null)
-            drafts[selectedMonitor.Id] = new MonitorDraft(preset, design);
+        {
+            var draft = new MonitorDraft(preset, design);
+            if (!drafts.TryGetValue(selectedMonitor.Id, out var stored) || stored != draft)
+            {
+                drafts[selectedMonitor.Id] = draft;
+                SavePreferences();
+            }
+        }
         if (previous == value)
             return;
         OnPropertyChanged(nameof(SceneDesign));
@@ -433,8 +464,7 @@ internal sealed class StudioViewModel : ObservableObject
     {
         foreach (var zone in Zones)
             zone.Label = text[zone.Key];
-        if (monitors is [{ Id: "local" }])
-            SetMonitors([]);
+        RefreshMonitorLabels();
         OnPropertyChanged(nameof(Text));
         OnPropertyChanged(nameof(Backdrops));
         OnPropertyChanged(nameof(Backdrop));
@@ -453,7 +483,7 @@ internal sealed class StudioViewModel : ObservableObject
     private void RefreshCards()
     {
         string query = search.Trim();
-        Cards = PreviewCatalog.Presets
+        Cards = AllPresets
             .Where(item => (family == "All" || family == item.Family) &&
                            (!favoritesOnly || favorites.Contains(item.Id)) &&
                            (item.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
@@ -464,11 +494,65 @@ internal sealed class StudioViewModel : ObservableObject
         OnPropertyChanged(nameof(GalleryCount));
     }
 
+    public void AddPreset(string name, PreviewDesign appearance)
+    {
+        var custom = new StudioPreset("custom-" + Guid.NewGuid().ToString("N"), name.Trim(), "Custom", appearance);
+        userPresets.Add(custom);
+        LoadDraft(custom, appearance);
+        Family = "All";
+        Search = "";
+        FavoritesOnly = false;
+        OnPropertyChanged(nameof(Families));
+        OnPropertyChanged(nameof(Family));
+        RefreshCards();
+        SavePreferences();
+    }
+
+    private void RestoreDesigns(StudioPreferences options)
+    {
+        foreach (var saved in options.Presets ?? [])
+        {
+            if (saved is { Id.Length: 39, Design.IsValid: true } && saved.Id.StartsWith("custom-", StringComparison.Ordinal) &&
+                StudioPresetFile.IsValidName(saved.Name) && userPresets.All(item => item.Id != saved.Id))
+                userPresets.Add(new StudioPreset(saved.Id, saved.Name, "Custom", saved.Design.ToDesign()));
+        }
+
+        var presets = AllPresets.ToDictionary(item => item.Id, StringComparer.Ordinal);
+        foreach (var (id, saved) in options.Drafts ?? [])
+        {
+            if (id is { Length: > 0 and <= 128 } && saved is { PresetId: not null, Design.IsValid: true })
+                drafts[id] = new MonitorDraft(presets.GetValueOrDefault(saved.PresetId) ?? PreviewCatalog.Default,
+                    saved.Design.ToDesign());
+        }
+    }
+
     private void SavePreferences()
     {
-        if (savePreferences)
-            new StudioPreferences { Language = language, Theme = theme, Use3D = use3D, Backdrop = backdrop, Favorites = [.. favorites] }.Save();
+        if (preferenceTimer is null)
+            return;
+        preferencesPending = true;
+        preferenceTimer.Stop();
+        preferenceTimer.Start();
     }
+
+    public void FlushPreferences()
+    {
+        preferenceTimer?.Stop();
+        if (!preferencesPending)
+            return;
+        preferencesPending = false;
+        CreatePreferencesSnapshot().Save();
+    }
+
+    internal StudioPreferences CreatePreferencesSnapshot() =>
+        new()
+        {
+            Language = language, Theme = theme, Use3D = use3D, Backdrop = backdrop, Favorites = [.. favorites],
+            SelectedMonitorId = selectedMonitorId,
+            Drafts = drafts.ToDictionary(item => item.Key,
+                item => new SavedDraft(item.Value.Preset.Id, SavedDesign.From(item.Value.Design)), StringComparer.Ordinal),
+            Presets = userPresets.Select(item => new SavedPreset(item.Id, item.Name, SavedDesign.From(item.Design))).ToArray()
+        };
 
     private static void WriteEvent(string name, string? errorCode = null, string? cause = null) =>
         Trace.WriteLine(JsonSerializer.Serialize(new { component = "studio", @event = name, errorCode, cause }));
