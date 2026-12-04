@@ -3,6 +3,8 @@
 #include "shell/ExplorerRuntime.hpp"
 #include "shell/ShellDiscovery.hpp"
 
+#include <objbase.h>
+#include <oleauto.h>
 #include <UIAutomation.h>
 #include <wrl/client.h>
 #include <algorithm>
