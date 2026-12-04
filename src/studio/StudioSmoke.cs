@@ -205,6 +205,7 @@ internal static class StudioSmoke
             "compact high contrast editor");
         await SaveAsync(window, captures, "Editor-Compact-Contrast.png");
 
+        VerifyCatalogRenders();
         VerifyZonePixels();
         VerifyPresetFiles(viewModel);
         Trace.WriteLine("PASS Studio editor, display drafts, 2D and 3D, preset gallery, comparison and preferences");
@@ -238,6 +239,29 @@ internal static class StudioSmoke
         var peer = new ButtonAutomationPeer(button);
         ((IInvokeProvider)peer.GetPattern(PatternInterface.Invoke)).Invoke();
         await window.Dispatcher.InvokeAsync(window.UpdateLayout, DispatcherPriority.ApplicationIdle);
+    }
+
+    private static void VerifyCatalogRenders()
+    {
+        (int Width, int Height, PreviewBackdrop Backdrop)[] examples =
+        [
+            (160, 90, PreviewBackdrop.Dusk),
+            (210, 90, PreviewBackdrop.Daylight),
+            (90, 160, PreviewBackdrop.Slate)
+        ];
+
+        foreach (var preset in PreviewCatalog.Presets)
+        {
+            Require(SavedDesign.From(preset.Design).IsValid, $"valid preset geometry: {preset.Id}");
+            foreach (var (width, height, backdrop) in examples)
+            {
+                var image = RenderDesktop(preset.Design, backdrop, width, height);
+                Require(ReadPixel(image, width / 2, height - 2).A == 255,
+                    $"rendered catalog preset: {preset.Id} ({width} × {height})");
+            }
+        }
+
+        Trace.WriteLine("PASS 60 visual presets rendered across standard, ultrawide and portrait canvases");
     }
 
     private static void VerifyZonePixels()

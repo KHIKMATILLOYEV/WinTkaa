@@ -71,9 +71,25 @@ jobs:
         if: matrix.configuration == 'Release'
         run: |
           $studio = Join-Path $PWD 'out/studio-preview'
+          $portable = Join-Path $PWD 'out/native/studio-portable'
+          $deps = Join-Path $PWD 'out/native/windows-x64/_deps'
+          $tools = & .\tools\bootstrap.ps1 -PassThru
+          $configureArgs = @(
+            '--preset', 'windows-x64', '-B', $portable
+            "-DCMAKE_GENERATOR_INSTANCE:PATH=$($tools.VisualStudio)"
+            '-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded'
+            '-Dgtest_force_shared_crt=OFF'
+            "-DFETCHCONTENT_SOURCE_DIR_NLOHMANN_JSON:PATH=$deps/nlohmann_json-src"
+            "-DFETCHCONTENT_SOURCE_DIR_GOOGLETEST:PATH=$deps/googletest-src"
+          )
+          & $tools.CMake @configureArgs
+          if ($LASTEXITCODE -ne 0) { throw "Portable Core configure failed ($LASTEXITCODE)." }
+          & $tools.CMake --build $portable --config Release --target WinTkaa.Core --parallel
+          if ($LASTEXITCODE -ne 0) { throw "Portable Core build failed ($LASTEXITCODE)." }
           dotnet publish .\src\studio\WinTkaa.Studio.csproj -c Release -p:StudioStandalone=true -p:RestoreLockedMode=true -o $studio
           if ($LASTEXITCODE -ne 0) { throw "Studio publish failed ($LASTEXITCODE)." }
-          Copy-Item -LiteralPath .\out\native\windows-x64\src\core\Release\WinTkaa.Core.exe, .\LICENSE -Destination $studio
+          $core = Join-Path $portable 'src/core/Release/WinTkaa.Core.exe'
+          Copy-Item -LiteralPath $core, .\LICENSE -Destination $studio
           Copy-Item -LiteralPath .\out\native\windows-x64\_deps\nlohmann_json-src\LICENSE.MIT -Destination (Join-Path $studio 'LICENSE.nlohmann-json.txt')
           $nuget = if ($env:NUGET_PACKAGES) { $env:NUGET_PACKAGES } else { Join-Path $env:USERPROFILE '.nuget/packages' }
           $toolkit = Join-Path $nuget 'communitytoolkit.mvvm/8.4.2'
@@ -104,6 +120,29 @@ jobs:
             if ($process.ExitCode -ne 0) { throw "Standalone Studio smoke failed ($($process.ExitCode))." }
           }
           finally { $process.Dispose() }
+      - name: Run normal Studio startup and shutdown
+        if: matrix.configuration == 'Release'
+        run: |
+          $exe = Join-Path $env:RUNNER_TEMP ('WinTkaa Studio ' + [char]0x0422 + '/WinTkaa.exe')
+          $start = [Diagnostics.ProcessStartInfo]::new($exe)
+          $start.UseShellExecute = $false
+          $process = [Diagnostics.Process]::Start($start)
+          try {
+            $deadline = [DateTime]::UtcNow.AddSeconds(15)
+            while (-not $process.HasExited -and $process.MainWindowHandle -eq [IntPtr]::Zero -and [DateTime]::UtcNow -lt $deadline) {
+              Start-Sleep -Milliseconds 150
+              $process.Refresh()
+            }
+            if ($process.HasExited -or $process.MainWindowTitle -ne 'WinTkaa Studio') { throw 'Studio main window did not appear.' }
+            if (-not $process.CloseMainWindow()) { throw 'Could not close the Studio window.' }
+            if (-not $process.WaitForExit(10000) -or $process.ExitCode -ne 0) { throw 'Studio did not shut down normally.' }
+            $preferences = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'WinTkaa/Studio/preferences.json'
+            if (-not (Test-Path -LiteralPath $preferences -PathType Leaf)) { throw 'Normal Studio launch did not save preferences.' }
+          }
+          finally {
+            if (-not $process.HasExited) { $process.Kill() }
+            $process.Dispose()
+          }
       - name: Upload Windows x64 standalone Studio preview
         if: matrix.configuration == 'Release'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
