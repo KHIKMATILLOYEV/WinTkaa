@@ -157,6 +157,12 @@ internal sealed partial class StudioViewModel : ObservableObject
     public string GalleryCount => string.Format(CultureInfo.CurrentCulture, text["GalleryCount"], cards.Length);
     public bool Connected { get; private set; }
     public bool IsLiveDesktop => Connected && !simulation;
+    internal string DesktopQaSummary() => JsonSerializer.Serialize(new
+    {
+        monitorCount = coreMonitors.Length,
+        taskbarCount = coreTaskbars.Length,
+        autoHide
+    });
     public string Status => text[connecting ? "Connecting" : !Connected ? "Offline" :
         simulation ? "Ready" : "DesktopReady"];
     public string AutoHideStatus => text[autoHide switch

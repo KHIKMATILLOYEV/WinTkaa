@@ -11,6 +11,8 @@ CMakeUserPresets.json
 *.log
 config.local.*
 WinTkaa-Windows-Baseline*.json
+WinTkaa-QA-*.json
+WinTkaa-M05-Inspection-*.json
 .env
 .env.*
 !.env.example

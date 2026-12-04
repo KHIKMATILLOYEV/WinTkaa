@@ -105,7 +105,8 @@ TEST(DesktopProtocol, AdvertisesReadOnlyCapabilitiesAndPairsTaskbarsWithMonitors
     const auto capabilities = dispatch("GetCapabilities")["result"]["capabilities"];
     const auto availability = [&](std::string_view operation) {
         const auto entry = std::ranges::find_if(capabilities, [&](const Json& item) {
-            return item["operation"] == operation;
+            const auto& name = item.at("operation").get_ref<const std::string&>();
+            return std::string_view(name) == operation;
         });
         return entry == capabilities.end() ? Json(nullptr) : (*entry)["availability"];
     };

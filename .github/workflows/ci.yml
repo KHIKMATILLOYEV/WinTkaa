@@ -95,32 +95,24 @@ jobs:
           $toolkit = Join-Path $nuget 'communitytoolkit.mvvm/8.4.2'
           Copy-Item -LiteralPath (Join-Path $toolkit 'License.md') -Destination (Join-Path $studio 'LICENSE.CommunityToolkit.Mvvm.md')
           Copy-Item -LiteralPath (Join-Path $toolkit 'ThirdPartyNotices.txt') -Destination (Join-Path $studio 'ThirdPartyNotices.CommunityToolkit.Mvvm.txt')
+          Copy-Item -LiteralPath .\tools\qa\Test-WinTkaa.ps1, .\tools\qa\Collect-M05Inspection.ps1 -Destination $studio
+          Get-Content -LiteralPath .\tools\qa\START-WINTKAA-QA.cmd | Set-Content -LiteralPath (Join-Path $studio 'START-WINTKAA-QA.cmd') -Encoding Ascii
           @(
             'WinTkaa Studio desktop preview for Windows x64'
             'Extract the entire folder and start WinTkaa.exe.'
             'Studio reads Windows displays and taskbars. Edits affect its preview.'
+            'Run START-WINTKAA-QA.cmd to execute the automated checks and save one JSON report.'
             "Source: $env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/tree/$env:GITHUB_SHA"
           ) | Set-Content -LiteralPath (Join-Path $studio 'README.txt') -Encoding Ascii
-          $env:WINTKAA_STUDIO_CAPTURE_DIR = ''
           $launchDir = New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP ('WinTkaa Studio ' + [char]0x0422))
           Copy-Item -Path (Join-Path $studio '*') -Destination $launchDir.FullName -Recurse
-          foreach ($check in @('--smoke-test', '--desktop-smoke-test')) {
-            $start = [Diagnostics.ProcessStartInfo]::new((Join-Path $launchDir.FullName 'WinTkaa.exe'), $check)
-            $start.UseShellExecute = $false
-            $start.CreateNoWindow = $true
-            $start.RedirectStandardError = $true
-            $process = [Diagnostics.Process]::Start($start)
-            try {
-              $diagnostics = $process.StandardError.ReadToEndAsync()
-              if (-not $process.WaitForExit(45000)) {
-                if (-not $process.HasExited) { $process.Kill() }
-                throw "Standalone Studio $check timed out."
-              }
-              $log = $diagnostics.GetAwaiter().GetResult()
-              if ($log) { Write-Host $log.TrimEnd() }
-              if ($process.ExitCode -ne 0) { throw "Standalone Studio $check failed ($($process.ExitCode))." }
-            }
-            finally { $process.Dispose() }
+          & (Join-Path $launchDir.FullName 'START-WINTKAA-QA.cmd')
+          if ($LASTEXITCODE -notin 0, 2) { throw "Portable WinTkaa QA failed ($LASTEXITCODE)." }
+          $reports = @(Get-ChildItem -LiteralPath $launchDir.FullName -Filter 'WinTkaa-QA-*.json' -File)
+          if ($reports.Count -ne 1) { throw 'Expected a single consolidated report.' }
+          $report = Get-Content -LiteralPath $reports[0].FullName -Raw -Encoding UTF8 | ConvertFrom-Json
+          foreach ($check in @('package', 'studioEditor', 'desktopPipe', 'm05Report')) {
+            if (($report.checks | Where-Object id -eq $check).status -ne 'pass') { throw "QA check did not pass: $check." }
           }
       - name: Run normal Studio startup and shutdown
         if: matrix.configuration == 'Release'

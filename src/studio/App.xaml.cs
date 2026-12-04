@@ -46,6 +46,7 @@ public partial class App : Application
                         monitor.Id.StartsWith("win-source:", StringComparison.Ordinal)) ||
                     (SystemParameters.PrimaryScreenWidth > 0 && viewModel.Monitors is [{ Id: "local" }]))
                     throw new InvalidOperationException("Studio did not read the Windows desktop over IPC.");
+                Trace.WriteLine("WINTKAA_DESKTOP_QA " + viewModel.DesktopQaSummary());
                 Trace.WriteLine("PASS Studio Windows desktop IPC snapshot");
                 Shutdown(0);
             }
