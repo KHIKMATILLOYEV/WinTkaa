@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "shell/TaskbarInspection.hpp"
+#include "shell/ExplorerRuntime.hpp"
 #include "shell/ShellDiscovery.hpp"
 
 #include <UIAutomation.h>
@@ -167,6 +168,8 @@ int run_taskbar_inspection()
     auto report = discover_taskbars();
     report["inspection"] = "uiAutomation";
     report["writeAllowed"] = false;
+    report["xamlVisualTreeStatus"] = "notInspected";
+    report["explorerRuntime"] = probe_explorer_runtime(report.at("explorer"));
     report["accessibilityStatus"] = "noTaskbars";
     add_build(report);
     const HRESULT initialized = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
