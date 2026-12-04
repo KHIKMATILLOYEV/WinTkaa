@@ -80,6 +80,22 @@ ProcessHandle open_explorer(DWORD pid)
     return process;
 }
 
+std::optional<ExplorerGeneration> read_explorer_generation(DWORD pid)
+{
+    const auto process = open_explorer(pid);
+    DWORD session = 0;
+    DWORD current_session = 0;
+    FILETIME created{}, exited{}, kernel{}, user{};
+    if (!process || !ProcessIdToSessionId(pid, &session) ||
+        !ProcessIdToSessionId(GetCurrentProcessId(), &current_session) || session != current_session ||
+        !GetProcessTimes(process.get(), &created, &exited, &kernel, &user))
+        return std::nullopt;
+
+    const auto start_time = (static_cast<std::uint64_t>(created.dwHighDateTime) << 32) |
+        created.dwLowDateTime;
+    return ExplorerGeneration{pid, session, start_time};
+}
+
 std::optional<POINTL> source_position(const DISPLAYCONFIG_PATH_INFO& path,
     std::span<const DISPLAYCONFIG_MODE_INFO> modes)
 {
@@ -234,13 +250,8 @@ void append_taskbars(json& snapshot, const std::vector<Monitor>& monitors)
         return;
     }
 
-    DWORD session = 0;
-    DWORD current_session = 0;
-    const auto process = open_explorer(pid);
-    FILETIME created{}, exited{}, kernel{}, user{};
-    if (!process || !ProcessIdToSessionId(pid, &session) ||
-        !ProcessIdToSessionId(GetCurrentProcessId(), &current_session) || session != current_session ||
-        !GetProcessTimes(process.get(), &created, &exited, &kernel, &user))
+    const auto explorer = read_explorer_generation(pid);
+    if (!explorer)
     {
         snapshot["shellStatus"] = "unverified";
         return;
@@ -264,19 +275,26 @@ void append_taskbars(json& snapshot, const std::vector<Monitor>& monitors)
             taskbars.push_back(std::move(taskbar));
     }
 
-    if (window_process_id(GetShellWindow()) != pid)
+    if (current_explorer_generation() != explorer)
     {
         snapshot["shellStatus"] = "changedDuringScan";
         return;
     }
 
-    const auto start_time = (static_cast<std::uint64_t>(created.dwHighDateTime) << 32) |
-        created.dwLowDateTime;
-    snapshot["explorer"] = {{"pid", pid}, {"sessionId", session},
-        {"creationFileTime", std::to_string(start_time)}};
+    snapshot["explorer"] = {{"pid", explorer->pid}, {"sessionId", explorer->session_id},
+        {"creationFileTime", std::to_string(explorer->creation_file_time)}};
     snapshot["shellStatus"] = taskbars.empty() ? "noTaskbars" : "ready";
     snapshot["taskbars"] = std::move(taskbars);
 }
+}
+
+std::optional<ExplorerGeneration> current_explorer_generation()
+{
+    const DWORD pid = window_process_id(GetShellWindow());
+    if (pid == 0)
+        return std::nullopt;
+    const auto explorer = read_explorer_generation(pid);
+    return window_process_id(GetShellWindow()) == pid ? explorer : std::nullopt;
 }
 
 std::vector<DisplayTargets> shell::match_display_targets(std::span<const Monitor> monitors,

@@ -2,8 +2,12 @@ name: Windows build and smoke
 on:
   pull_request:
   push:
-    branches: [main, develop]
+    branches: [main, develop, 'feat/**']
   workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -36,6 +40,16 @@ jobs:
           $package = New-Item -ItemType Directory -Path .\out\windows-qa -Force
           Copy-Item -LiteralPath .\out\native\windows-x64\src\core\Release\WinTkaa.Core.exe, .\LICENSE -Destination $package.FullName
           Copy-Item -LiteralPath .\out\native\windows-x64\_deps\nlohmann_json-src\LICENSE.MIT -Destination (Join-Path $package.FullName 'LICENSE.nlohmann-json.txt')
+          Copy-Item -LiteralPath .\tools\qa\Collect-M05Inspection.ps1 -Destination $package.FullName
+          Get-Content -LiteralPath .\tools\qa\START-M05-QA.cmd | Set-Content -LiteralPath (Join-Path $package.FullName 'START-M05-QA.cmd') -Encoding Ascii
+          $launchCheck = New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP 'WinTkaa M05 launch check')
+          Copy-Item -Path .\out\windows-qa\* -Destination $launchCheck.FullName
+          & (Join-Path $launchCheck.FullName 'START-M05-QA.cmd')
+          if ($LASTEXITCODE -ne 0) { throw "M05 QA launcher failed ($LASTEXITCODE)." }
+          $reports = @(Get-ChildItem -LiteralPath $launchCheck.FullName -File -Filter 'WinTkaa-M05-Inspection-*.json')
+          if ($reports.Count -ne 1) { throw 'M05 QA launcher must create one report beside the EXE.' }
+          $report = Get-Content -LiteralPath $reports[0].FullName -Raw -Encoding UTF8 | ConvertFrom-Json
+          if ($report.schemaVersion -ne 1 -or $report.report.writeAllowed) { throw 'Unexpected M05 QA report.' }
           "Source: $env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/tree/$env:GITHUB_SHA" | Set-Content -LiteralPath (Join-Path $package.FullName 'SOURCE.txt') -Encoding Ascii
       - name: Upload Windows x64 Core for acceptance testing
         if: matrix.configuration == 'Release'

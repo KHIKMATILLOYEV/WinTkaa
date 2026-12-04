@@ -5,6 +5,7 @@
 #ifdef _WIN32
 #include "ipc/PipeServer.hpp"
 #include "shell/ShellDiscovery.hpp"
+#include "shell/TaskbarInspection.hpp"
 #endif
 
 #if !defined(_M_X64) && !defined(__x86_64__)
@@ -23,6 +24,8 @@ int main(int argc, char* argv[])
         return wintkaa::run_shell_discovery(false);
     if (argc == 2 && std::string_view(argv[1]) == "--watch-taskbars")
         return wintkaa::run_shell_discovery(true);
+    if (argc == 2 && std::string_view(argv[1]) == "--inspect-taskbars")
+        return wintkaa::run_taskbar_inspection();
     if (argc == 3 && std::string_view(argv[1]) == "--mock-pipe")
         return wintkaa::run_mock_pipe(argv[2]);
 #else
