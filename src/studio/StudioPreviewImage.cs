@@ -1,0 +1,65 @@
+// SPDX-License-Identifier: GPL-3.0-only
+using System.IO;
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+
+namespace WinTkaa.Studio;
+
+internal static class StudioPreviewImage
+{
+    public static void WriteDesktop(string path, PreviewDesign design, PreviewBackdrop backdrop)
+    {
+        const int width = 1920;
+        const int height = 1080;
+        var art = new DrawingVisual();
+        using (var context = art.RenderOpen())
+        {
+            context.PushTransform(new ScaleTransform(width / DesktopArt.Width, height / DesktopArt.Height));
+            DesktopArt.Draw(context, design, backdrop, thumbnail: false);
+            context.Pop();
+        }
+        WritePng(path, art, width, height, 96);
+    }
+
+    public static void WriteView(string path, FrameworkElement root, double scale = 1)
+    {
+        if (root.ActualWidth <= 0 || root.ActualHeight <= 0)
+            throw new InvalidOperationException("Studio preview has not been arranged.");
+
+        WritePng(path, root, (int)Math.Ceiling(root.ActualWidth * scale),
+            (int)Math.Ceiling(root.ActualHeight * scale), 96 * scale);
+    }
+
+    private static void WritePng(string path, Visual visual, int width, int height, double dpi)
+    {
+        var bitmap = new RenderTargetBitmap(width, height, dpi, dpi, PixelFormats.Pbgra32);
+        bitmap.Render(visual);
+        var png = new PngBitmapEncoder();
+        png.Frames.Add(BitmapFrame.Create(bitmap));
+
+        string temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            using (var file = File.Create(temporary))
+                png.Save(file);
+            File.Move(temporary, path, overwrite: true);
+        }
+        finally
+        {
+            try { File.Delete(temporary); }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { }
+        }
+    }
+
+    public static IEnumerable<DependencyObject> Descendants(DependencyObject parent)
+    {
+        for (int index = 0; index < VisualTreeHelper.GetChildrenCount(parent); index++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, index);
+            yield return child;
+            foreach (var descendant in Descendants(child))
+                yield return descendant;
+        }
+    }
+}

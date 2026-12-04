@@ -316,14 +316,15 @@ public sealed class MonitorScene3D : ContentControl
         {
             Camera = new PerspectiveCamera(
                 new Point3D(0, 0.65, 11.6), new Vector3D(0, -0.98, -11.6), new Vector3D(0, 1, 0), 42),
-            ClipToBounds = true
+            ClipToBounds = true,
+            IsHitTestVisible = false
         };
         var scene = new Model3DGroup();
         scene.Children.Add(new AmbientLight(Color.FromRgb(137, 143, 163)));
         scene.Children.Add(new DirectionalLight(Color.FromRgb(200, 210, 239), new Vector3D(-1, -2, -3)));
         scene.Children.Add(monitor);
         viewport.Children.Add(new ModelVisual3D { Content = scene });
-        Content = viewport;
+        Content = new Grid { Background = Brushes.Transparent, Children = { viewport } };
         HorizontalContentAlignment = HorizontalAlignment.Stretch;
         VerticalContentAlignment = VerticalAlignment.Stretch;
         IsVisibleChanged += (_, _) => UpdateTexture();

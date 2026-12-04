@@ -7,7 +7,20 @@ namespace WinTkaa.Studio;
 
 public partial class MainWindow : Window
 {
-    public MainWindow() => InitializeComponent();
+    private static readonly DependencyPropertyKey CompactNavigationPropertyKey =
+        DependencyProperty.RegisterReadOnly(nameof(CompactNavigation), typeof(bool), typeof(MainWindow),
+            new PropertyMetadata(false));
+
+    public static readonly DependencyProperty CompactNavigationProperty =
+        CompactNavigationPropertyKey.DependencyProperty;
+
+    public MainWindow()
+    {
+        InitializeComponent();
+        SizeChanged += (_, change) => SetValue(CompactNavigationPropertyKey, change.NewSize.Width < 1010);
+    }
+
+    public bool CompactNavigation => (bool)GetValue(CompactNavigationProperty);
 
     private void MinimizeWindow(object sender, RoutedEventArgs args) => SystemCommands.MinimizeWindow(this);
 
@@ -75,6 +88,37 @@ public partial class MainWindow : Window
         catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException)
         {
             MessageBox.Show(this, viewModel.Text["ExportError"], Title, MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private void SaveSnapshot(object sender, RoutedEventArgs args)
+    {
+        if (DataContext is not StudioViewModel viewModel)
+            return;
+
+        var dialog = new SaveFileDialog
+        {
+            Title = viewModel.Text["SnapshotTitle"],
+            FileName = "WinTkaa-Preview.png",
+            DefaultExt = ".png",
+            Filter = "PNG (*.png)|*.png"
+        };
+        if (dialog.ShowDialog(this) != true)
+            return;
+
+        try
+        {
+            var monitor = viewModel.Use3D
+                ? StudioPreviewImage.Descendants(this).OfType<MonitorScene3D>().FirstOrDefault(view => view.IsVisible)
+                : null;
+            if (monitor is not null)
+                StudioPreviewImage.WriteView(dialog.FileName, monitor, scale: 2);
+            else
+                StudioPreviewImage.WriteDesktop(dialog.FileName, viewModel.SceneDesign, viewModel.Backdrop);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            MessageBox.Show(this, viewModel.Text["SnapshotError"], Title, MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 }

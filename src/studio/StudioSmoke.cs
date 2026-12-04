@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
 using System.Diagnostics;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using static WinTkaa.Studio.StudioPreviewImage;
 
 namespace WinTkaa.Studio;
 
@@ -25,6 +28,8 @@ internal static class StudioSmoke
         window.Top = -10000;
         window.Show();
         await LayoutAsync(window);
+        var handle = new WindowInteropHelper(window).Handle;
+        Require(AreDpiAwarenessContextsEqual(GetWindowDpiAwarenessContext(handle), -4), "per-monitor v2 DPI window");
 
         var surface = Descendants(window).OfType<PreviewSurface>().Single(view => view.IsVisible && !view.Detail);
         Require(surface.ActualWidth > 300 && surface.ActualHeight > 240 &&
@@ -97,7 +102,7 @@ internal static class StudioSmoke
         await LayoutAsync(window);
         var scene = Descendants(window).OfType<MonitorScene3D>().Single(view => view.IsVisible);
         Require(!surface.IsVisible && scene.Design == PreviewCatalog.Default.Design &&
-                scene.Angle == 22 && scene.Content is Viewport3D, "3D model bindings");
+                scene.Angle == 22 && Descendants(scene).OfType<Viewport3D>().Any(), "3D model bindings");
         await SaveAsync(window, captures, "Editor-3D.png");
         viewModel.Use3D = false;
 
@@ -139,7 +144,8 @@ internal static class StudioSmoke
         window.Width = window.MinWidth;
         window.Height = window.MinHeight;
         await LayoutAsync(window);
-        Require(viewModel.PageTitle == "Taskbar editor" && surface.IsVisible &&
+        Require(viewModel.PageTitle == "Taskbar editor" && surface.IsVisible && window.CompactNavigation &&
+                Descendants(window).OfType<TextBlock>().Any(block => block.Text == "Workspace" && !block.IsVisible) &&
                 window.TryFindResource("StudioPalette") is StudioTheme.Contrast,
             "compact high contrast editor");
         await SaveAsync(window, captures, "Editor-Compact-Contrast.png");
@@ -153,6 +159,14 @@ internal static class StudioSmoke
         var temporary = Directory.CreateTempSubdirectory("WinTkaa-Studio-");
         try
         {
+            string image = Path.Combine(temporary.FullName, "style.png");
+            WriteDesktop(image, viewModel.EditableDesign, PreviewBackdrop.Slate);
+            using (var file = File.OpenRead(image))
+            {
+                var png = new PngBitmapDecoder(file, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
+                Require(png.Frames is [{ PixelWidth: 1920, PixelHeight: 1080 }], "full HD preview export");
+            }
+
             var sample = viewModel.EditableDesign with { Finish = PreviewFinish.Glass, Height = 68, Layout = PreviewLayout.WideRight };
             const string name = "Вечер / Oqshom";
             string path = Path.Combine(temporary.FullName, "edited.wintkaa.json");
@@ -197,26 +211,15 @@ internal static class StudioSmoke
 
         await window.Dispatcher.InvokeAsync(window.UpdateLayout, DispatcherPriority.ApplicationIdle);
         Directory.CreateDirectory(directory);
-        var root = (FrameworkElement)window.Content;
-        var bitmap = new RenderTargetBitmap((int)Math.Ceiling(root.ActualWidth),
-            (int)Math.Ceiling(root.ActualHeight), 96, 96, PixelFormats.Pbgra32);
-        bitmap.Render(root);
-        var png = new PngBitmapEncoder();
-        png.Frames.Add(BitmapFrame.Create(bitmap));
-        using var file = File.Create(Path.Combine(directory, name));
-        png.Save(file);
+        WriteView(Path.Combine(directory, name), (FrameworkElement)window.Content);
     }
 
-    private static IEnumerable<DependencyObject> Descendants(DependencyObject parent)
-    {
-        for (int index = 0; index < VisualTreeHelper.GetChildrenCount(parent); index++)
-        {
-            var child = VisualTreeHelper.GetChild(parent, index);
-            yield return child;
-            foreach (var descendant in Descendants(child))
-                yield return descendant;
-        }
-    }
+    [DllImport("user32.dll", ExactSpelling = true)]
+    private static extern nint GetWindowDpiAwarenessContext(nint window);
+
+    [DllImport("user32.dll", ExactSpelling = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool AreDpiAwarenessContextsEqual(nint first, nint second);
 
     private static void Require(bool condition, string check)
     {

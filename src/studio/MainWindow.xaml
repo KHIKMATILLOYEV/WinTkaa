@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
         xmlns:local="clr-namespace:WinTkaa.Studio"
-        Title="WinTkaa Studio" Width="1360" Height="850" MinWidth="980" MinHeight="635"
+        x:Name="StudioWindow" Title="WinTkaa Studio" Width="1360" Height="850" MinWidth="850" MinHeight="520"
         FontFamily="Segoe UI" FontSize="13" Icon="Assets/WinTkaa.ico"
         WindowStartupLocation="CenterScreen"
         Background="{DynamicResource CanvasBrush}"
@@ -28,6 +28,21 @@
                 <ResourceDictionary Source="Styles/DisplayPage.xaml" />
                 <ResourceDictionary Source="Styles/SettingsPage.xaml" />
             </ResourceDictionary.MergedDictionaries>
+            <Style x:Key="NavigationLabel" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                <Setter Property="VerticalAlignment" Value="Center" />
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding CompactNavigation, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                        <Setter Property="Visibility" Value="Collapsed" />
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
+            <Style x:Key="WorkspaceLabel" TargetType="TextBlock" BasedOn="{StaticResource SectionLabel}">
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding CompactNavigation, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                        <Setter Property="Visibility" Value="Collapsed" />
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
         </ResourceDictionary>
     </Window.Resources>
 
@@ -98,16 +113,27 @@
 
         <Grid Grid.Row="1">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="180" />
+                <ColumnDefinition>
+                    <ColumnDefinition.Style>
+                        <Style TargetType="ColumnDefinition">
+                            <Setter Property="Width" Value="180" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding CompactNavigation, ElementName=StudioWindow}" Value="True">
+                                    <Setter Property="Width" Value="72" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </ColumnDefinition.Style>
+                </ColumnDefinition>
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
             <Border Background="{DynamicResource SidebarBrush}" BorderBrush="{DynamicResource OutlineBrush}"
                     BorderThickness="0,0,1,0">
                 <DockPanel LastChildFill="False" Margin="13,26,13,18">
-                    <TextBlock DockPanel.Dock="Top" Text="{Binding Text[Workspace]}" Style="{StaticResource SectionLabel}"
+                    <TextBlock DockPanel.Dock="Top" Text="{Binding Text[Workspace]}" Style="{StaticResource WorkspaceLabel}"
                                Margin="11,0,0,12" />
                     <Button DockPanel.Dock="Top" Command="{Binding NavigateCommand}" CommandParameter="{x:Static local:StudioPage.Editor}"
-                            AutomationProperties.Name="{Binding Text[Editor]}">
+                            AutomationProperties.Name="{Binding Text[Editor]}" ToolTip="{Binding Text[Editor]}">
                         <Button.Style>
                             <Style TargetType="Button" BasedOn="{StaticResource NavButton}">
                                 <Style.Triggers>
@@ -121,11 +147,11 @@
                         <StackPanel Orientation="Horizontal">
                             <Path Data="M 1,0 L 15,0 L 15,10 L 1,10 Z M 5,13 L 11,13 M 8,10 L 8,13"
                                   Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.4" Margin="0,0,10,0" VerticalAlignment="Center" />
-                            <TextBlock Text="{Binding Text[Editor]}" VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding Text[Editor]}" Style="{StaticResource NavigationLabel}" />
                         </StackPanel>
                     </Button>
                     <Button DockPanel.Dock="Top" Command="{Binding NavigateCommand}" CommandParameter="{x:Static local:StudioPage.Gallery}"
-                            AutomationProperties.Name="{Binding Text[Gallery]}">
+                            AutomationProperties.Name="{Binding Text[Gallery]}" ToolTip="{Binding Text[Gallery]}">
                         <Button.Style>
                             <Style TargetType="Button" BasedOn="{StaticResource NavButton}">
                                 <Style.Triggers>
@@ -139,11 +165,11 @@
                         <StackPanel Orientation="Horizontal">
                             <Path Data="M 1,1 L 6,1 L 6,6 L 1,6 Z M 10,1 L 15,1 L 15,6 L 10,6 Z M 1,10 L 6,10 L 6,15 L 1,15 Z M 10,10 L 15,10 L 15,15 L 10,15 Z"
                                   Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.25" Margin="0,0,10,0" VerticalAlignment="Center" />
-                            <TextBlock Text="{Binding Text[Gallery]}" VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding Text[Gallery]}" Style="{StaticResource NavigationLabel}" />
                         </StackPanel>
                     </Button>
                     <Button DockPanel.Dock="Top" Command="{Binding NavigateCommand}" CommandParameter="{x:Static local:StudioPage.Displays}"
-                            AutomationProperties.Name="{Binding Text[Displays]}">
+                            AutomationProperties.Name="{Binding Text[Displays]}" ToolTip="{Binding Text[Displays]}">
                         <Button.Style>
                             <Style TargetType="Button" BasedOn="{StaticResource NavButton}">
                                 <Style.Triggers>
@@ -157,11 +183,11 @@
                         <StackPanel Orientation="Horizontal">
                             <Path Data="M 0,0 L 10,0 L 10,8 L 0,8 Z M 6,10 L 15,10 L 15,16 L 6,16 Z M 2,10 L 4,10"
                                   Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.3" Margin="0,0,10,0" VerticalAlignment="Center" />
-                            <TextBlock Text="{Binding Text[Displays]}" VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding Text[Displays]}" Style="{StaticResource NavigationLabel}" />
                         </StackPanel>
                     </Button>
                     <Button DockPanel.Dock="Top" Command="{Binding NavigateCommand}" CommandParameter="{x:Static local:StudioPage.Settings}"
-                            AutomationProperties.Name="{Binding Text[Settings]}">
+                            AutomationProperties.Name="{Binding Text[Settings]}" ToolTip="{Binding Text[Settings]}">
                         <Button.Style>
                             <Style TargetType="Button" BasedOn="{StaticResource NavButton}">
                                 <Style.Triggers>
@@ -175,7 +201,7 @@
                         <StackPanel Orientation="Horizontal">
                             <Path Data="M 1,3 L 15,3 M 1,8 L 15,8 M 1,13 L 15,13 M 5,1 L 5,5 M 11,6 L 11,10 M 6,11 L 6,15"
                                   Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.4" Margin="0,0,10,0" VerticalAlignment="Center" />
-                            <TextBlock Text="{Binding Text[Settings]}" VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding Text[Settings]}" Style="{StaticResource NavigationLabel}" />
                         </StackPanel>
                     </Button>
                 </DockPanel>
@@ -192,6 +218,9 @@
                                 Visibility="{Binding IsDisplays, Converter={StaticResource Visible}}" />
                         <Button Content="{Binding Text[ImportPreset]}" Click="ImportPreset"
                                 Visibility="{Binding IsGallery, Converter={StaticResource Visible}}" />
+                        <Button Content="{Binding Text[TakeSnapshot]}" Click="SaveSnapshot" Margin="0,0,7,0"
+                                ToolTip="{Binding Text[SnapshotTitle]}"
+                                Visibility="{Binding IsEditor, Converter={StaticResource Visible}}" />
                         <Button Content="{Binding Text[ExportPreset]}" Click="ExportPreset" Margin="0,0,7,0"
                                 Visibility="{Binding IsEditor, Converter={StaticResource Visible}}" />
                         <Button Content="{Binding Text[SavePreset]}" Click="SavePreset"
