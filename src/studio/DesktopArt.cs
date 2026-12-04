@@ -9,6 +9,9 @@ internal static class DesktopArt
 {
     internal const double Width = 1120;
     internal const double Height = 630;
+    internal const double DefaultAspect = Width / Height;
+
+    internal static double CanvasWidth(double aspect) => Height * Math.Clamp(aspect, 0.45, 3.6);
     private static readonly Rect Bounds = new(0, 0, Width, Height);
 
     private static readonly Drawing[] Wallpapers =
@@ -28,36 +31,43 @@ internal static class DesktopArt
     private static readonly Brush[] AppColors =
         [Brush(0xCAE3DB), Brush(0xC9CEE2), Brush(0xD7C8EA), Brush(0xE5C69F), Brush(0xBDDCDF)];
 
-    internal static DrawingBrush Texture(PreviewDesign design, PreviewBackdrop backdrop)
+    internal static DrawingBrush Texture(PreviewDesign design, PreviewBackdrop backdrop, double aspect)
     {
         var art = new DrawingGroup();
         using (DrawingContext context = art.Open())
-            Draw(context, design, backdrop, thumbnail: false);
+            Draw(context, design, backdrop, thumbnail: false, aspect);
         var texture = new DrawingBrush(art)
         {
             ViewboxUnits = BrushMappingMode.Absolute,
-            Viewbox = Bounds,
+            Viewbox = new Rect(0, 0, CanvasWidth(aspect), Height),
             Stretch = Stretch.Fill
         };
         texture.Freeze();
         return texture;
     }
 
-    internal static void Draw(DrawingContext context, PreviewDesign design, PreviewBackdrop backdrop, bool thumbnail)
+    internal static void Draw(DrawingContext context, PreviewDesign design, PreviewBackdrop backdrop,
+        bool thumbnail, double aspect = DefaultAspect)
     {
+        double width = CanvasWidth(aspect);
+        double iconScale = Math.Min(1, width / Width);
+        context.PushTransform(new ScaleTransform(width / Width, 1));
         context.DrawDrawing(Wallpapers[(int)backdrop]);
+        context.Pop();
 
         if (!thumbnail)
         {
+            context.PushTransform(new ScaleTransform(iconScale, iconScale));
             var icon = new Rect(34, 32, 38, 40);
             context.DrawRoundedRectangle(Brush(0xA5B4D6), null, icon, 8, 8);
             context.DrawRoundedRectangle(Brush(0xDBE4FA), null, new Rect(43, 43, 20, 15), 3, 3);
             context.DrawLine(new Pen(Brush(0x7589B0), 2), new Point(43, 49), new Point(63, 49));
+            context.Pop();
         }
 
-        double panelWidth = Width * design.Width / 100;
-        double leftEdge = (Width - panelWidth) / 2;
-        double useGap = design.Gap * (thumbnail ? 1.3 : 1.8);
+        double panelWidth = width * design.Width / 100;
+        double leftEdge = (width - panelWidth) / 2;
+        double useGap = design.Gap * iconScale * (thumbnail ? 1.3 : 1.8);
         (double leftWeight, double centerWeight) = design.Layout switch
         {
             PreviewLayout.WideCenter => (0.16, 0.68),
@@ -69,7 +79,7 @@ internal static class DesktopArt
         double leftWidth = zonedWidth * leftWeight;
         double centerWidth = zonedWidth * centerWeight;
         double rightWidth = zonedWidth - leftWidth - centerWidth;
-        double panelHeight = design.Height * (thumbnail ? 2.1 : 1);
+        double panelHeight = design.Height * Math.Max(0.52, iconScale) * (thumbnail ? 2.1 : 1);
         double bottom = thumbnail ? 122 : design.Width >= 99 && design.Radius < 3 ? 0 : 16;
         double y = Height - bottom - panelHeight;
 
@@ -77,48 +87,60 @@ internal static class DesktopArt
         var center = new Rect(left.Right + useGap, y, centerWidth, panelHeight);
         var right = new Rect(center.Right + useGap, y, rightWidth, panelHeight);
 
-        DrawZone(context, left, design.Left, design.Radius, design.Finish);
-        DrawZone(context, center, design.Center, design.Radius, design.Finish);
-        DrawZone(context, right, design.Right, design.Radius, design.Finish);
+        DrawZone(context, left, design.Left, design.Radius * iconScale, design.Finish);
+        DrawZone(context, center, design.Center, design.Radius * iconScale, design.Finish);
+        DrawZone(context, right, design.Right, design.Radius * iconScale, design.Finish);
 
         double cy = center.Top + center.Height / 2;
         var leftInk = Ink(design.Left, backdrop);
         var centerInk = Ink(design.Center, backdrop);
         var rightInk = Ink(design.Right, backdrop);
-        context.DrawRoundedRectangle(leftInk, null, new Rect(left.Left + 19, cy - 8, 16, 16), 5, 5);
+        context.PushTransform(new TranslateTransform(left.Left, cy));
+        context.PushTransform(new ScaleTransform(iconScale, iconScale));
+        context.DrawRoundedRectangle(leftInk, null, new Rect(19, -8, 16, 16), 5, 5);
         if (!thumbnail)
         {
-            context.DrawEllipse(null, new Pen(leftInk, 2), new Point(left.Left + 53, cy - 2), 6, 6);
-            context.DrawLine(new Pen(leftInk, 2), new Point(left.Left + 58, cy + 3), new Point(left.Left + 62, cy + 7));
+            context.DrawEllipse(null, new Pen(leftInk, 2), new Point(53, -2), 6, 6);
+            context.DrawLine(new Pen(leftInk, 2), new Point(58, 3), new Point(62, 7));
         }
+        context.Pop();
+        context.Pop();
 
+        context.PushTransform(new TranslateTransform(center.Left + center.Width / 2, cy));
+        context.PushTransform(new ScaleTransform(iconScale, iconScale));
         for (int index = 0; index < AppColors.Length; index++)
         {
-            double x = center.Left + center.Width / 2 + (index - 2) * 37;
+            double x = (index - 2) * 37;
             double iconSize = thumbnail ? 30 : 22;
             context.DrawRoundedRectangle(AppColors[index], null,
-                new Rect(x - iconSize / 2, cy - iconSize / 2 - 2, iconSize, iconSize), 6, 6);
-            context.DrawEllipse(Dark, null, new Point(x, cy - 2), 3, 3);
+                new Rect(x - iconSize / 2, -iconSize / 2 - 2, iconSize, iconSize), 6, 6);
+            context.DrawEllipse(Dark, null, new Point(x, -2), 3, 3);
             if (index == 2)
-                context.DrawRoundedRectangle(centerInk, null, new Rect(x - 5, cy + 14, 10, 2), 1, 1);
+                context.DrawRoundedRectangle(centerInk, null, new Rect(x - 5, 14, 10, 2), 1, 1);
         }
+        context.Pop();
+        context.Pop();
 
+        context.PushTransform(new TranslateTransform(right.Right, cy));
+        context.PushTransform(new ScaleTransform(iconScale, iconScale));
         if (thumbnail)
         {
-            context.DrawRoundedRectangle(rightInk, null, new Rect(right.Right - 43, cy - 6, 23, 12), 4, 4);
+            context.DrawRoundedRectangle(rightInk, null, new Rect(-43, -6, 23, 12), 4, 4);
         }
         else
         {
             var clock = new FormattedText("09:41", CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
                 new Typeface("Segoe UI"), 17, rightInk, 1);
-            context.DrawText(clock, new Point(right.Right - clock.Width - 18, cy - clock.Height / 2));
+            context.DrawText(clock, new Point(-clock.Width - 18, -clock.Height / 2));
             var signal = new Pen(rightInk, 2);
             for (int bar = 0; bar < 3; bar++)
             {
-                double x = right.Right - 78 + bar * 5;
-                context.DrawLine(signal, new Point(x, cy + 5), new Point(x, cy - 1 - bar * 3));
+                double x = -78 + bar * 5;
+                context.DrawLine(signal, new Point(x, 5), new Point(x, -1 - bar * 3));
             }
         }
+        context.Pop();
+        context.Pop();
     }
 
     private static void DrawZone(DrawingContext context, Rect bounds, ZoneAppearance zone, double radius, PreviewFinish finish)

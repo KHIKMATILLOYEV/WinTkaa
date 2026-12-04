@@ -21,6 +21,21 @@ public sealed class MonitorScene3D : ContentControl
         nameof(Backdrop), typeof(PreviewBackdrop), typeof(MonitorScene3D),
         new PropertyMetadata(PreviewBackdrop.Dusk, (target, _) => ((MonitorScene3D)target).UpdateTexture()));
 
+    public static readonly DependencyProperty AspectRatioProperty = DependencyProperty.Register(
+        nameof(AspectRatio), typeof(double), typeof(MonitorScene3D),
+        new PropertyMetadata(DesktopArt.DefaultAspect, (target, _) =>
+        {
+            var scene = (MonitorScene3D)target;
+            scene.UpdateGeometry();
+            scene.UpdateTexture();
+        }));
+
+    public double AspectRatio
+    {
+        get => (double)GetValue(AspectRatioProperty);
+        set => SetValue(AspectRatioProperty, value);
+    }
+
     public PreviewBackdrop Backdrop
     {
         get => (PreviewBackdrop)GetValue(BackdropProperty);
@@ -28,23 +43,17 @@ public sealed class MonitorScene3D : ContentControl
     }
 
     private readonly AxisAngleRotation3D rotation = new(new Vector3D(0, 1, 0), -12);
-    private readonly GeometryModel3D display;
+    private readonly GeometryModel3D display = new();
+    private readonly Model3DGroup monitor = new();
+    private readonly DiffuseMaterial frame = new(DesktopArt.Brush(0x42485A));
+    private readonly DiffuseMaterial baseMaterial = new(DesktopArt.Brush(0x677185));
     private Point dragOrigin;
     private double dragAngle;
 
     public MonitorScene3D()
     {
-        var monitor = new Model3DGroup
-        {
-            Transform = new RotateTransform3D(rotation, new Point3D(0, 0.25, 0))
-        };
-        var frame = new DiffuseMaterial(DesktopArt.Brush(0x42485A));
-        var baseMaterial = new DiffuseMaterial(DesktopArt.Brush(0x677185));
-        monitor.Children.Add(Box(-3.45, -1.73, -0.23, 6.9, 3.95, 0.27, frame));
-        monitor.Children.Add(Box(-0.17, -2.48, -0.12, 0.34, 0.77, 0.29, frame));
-        monitor.Children.Add(Box(-1.14, -2.54, -0.56, 2.28, 0.11, 1.3, baseMaterial));
-        display = new GeometryModel3D(Plane(-3.3, -1.62, 0.042, 6.6, 3.72), null);
-        monitor.Children.Add(display);
+        monitor.Transform = new RotateTransform3D(rotation, new Point3D(0, 0.25, 0));
+        UpdateGeometry();
 
         var viewport = new Viewport3D
         {
@@ -115,6 +124,23 @@ public sealed class MonitorScene3D : ContentControl
         Cursor = Cursors.Hand;
     }
 
+    private void UpdateGeometry()
+    {
+        const double heightLimit = 3.72;
+        const double widthLimit = 6.6;
+        double width = Math.Min(widthLimit, heightLimit * AspectRatio);
+        double height = width / AspectRatio;
+        double x = -width / 2;
+        double y = 0.24 - height / 2;
+        double baseWidth = Math.Min(2.28, width * 0.70);
+        monitor.Children.Clear();
+        monitor.Children.Add(Box(x - 0.15, y - 0.11, -0.23, width + 0.30, height + 0.23, 0.27, frame));
+        monitor.Children.Add(Box(-0.17, y - 0.86, -0.12, 0.34, 0.77, 0.29, frame));
+        monitor.Children.Add(Box(-baseWidth / 2, y - 0.92, -0.56, baseWidth, 0.11, 1.3, baseMaterial));
+        display.Geometry = Plane(x, y, 0.042, width, height);
+        monitor.Children.Add(display);
+    }
+
     private void UpdateTexture()
     {
         if (Design is not { } design || !IsVisible)
@@ -122,7 +148,7 @@ public sealed class MonitorScene3D : ContentControl
 
         var screen = new MaterialGroup();
         screen.Children.Add(new DiffuseMaterial(Brushes.Black));
-        screen.Children.Add(new EmissiveMaterial(DesktopArt.Texture(design, Backdrop)));
+        screen.Children.Add(new EmissiveMaterial(DesktopArt.Texture(design, Backdrop, AspectRatio)));
         screen.Freeze();
         display.Material = screen;
     }

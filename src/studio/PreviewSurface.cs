@@ -22,6 +22,16 @@ public sealed class PreviewSurface : FrameworkElement
         nameof(Detail), typeof(bool), typeof(PreviewSurface),
         new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.AffectsRender));
 
+    public static readonly DependencyProperty AspectRatioProperty = DependencyProperty.Register(
+        nameof(AspectRatio), typeof(double), typeof(PreviewSurface),
+        new FrameworkPropertyMetadata(DesktopArt.DefaultAspect, FrameworkPropertyMetadataOptions.AffectsRender));
+
+    public double AspectRatio
+    {
+        get => (double)GetValue(AspectRatioProperty);
+        set => SetValue(AspectRatioProperty, value);
+    }
+
     public bool Detail
     {
         get => (bool)GetValue(DetailProperty);
@@ -52,16 +62,17 @@ public sealed class PreviewSurface : FrameworkElement
             return;
 
         double visibleHeight = Detail ? 112 : DesktopArt.Height;
-        double scale = Math.Min(RenderSize.Width / DesktopArt.Width, RenderSize.Height / visibleHeight);
-        double width = DesktopArt.Width * scale;
+        double canvasWidth = DesktopArt.CanvasWidth(AspectRatio);
+        double scale = Math.Min(RenderSize.Width / canvasWidth, RenderSize.Height / visibleHeight);
+        double width = canvasWidth * scale;
         double height = visibleHeight * scale;
         context.PushTransform(new TranslateTransform((RenderSize.Width - width) / 2, (RenderSize.Height - height) / 2));
         context.PushTransform(new ScaleTransform(scale, scale));
-        var bounds = new Rect(0, 0, DesktopArt.Width, visibleHeight);
+        var bounds = new Rect(0, 0, canvasWidth, visibleHeight);
         context.PushClip(new RectangleGeometry(bounds, 20, 20));
         if (Detail)
             context.PushTransform(new TranslateTransform(0, visibleHeight - DesktopArt.Height));
-        DesktopArt.Draw(context, Design, Backdrop, Thumbnail);
+        DesktopArt.Draw(context, Design, Backdrop, Thumbnail, AspectRatio);
         if (Detail)
             context.Pop();
         context.Pop();

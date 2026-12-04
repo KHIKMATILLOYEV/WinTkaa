@@ -145,7 +145,7 @@ public partial class MainWindow : Window
             if (monitor is not null)
                 StudioPreviewImage.WriteView(dialog.FileName, monitor, scale: 2);
             else
-                StudioPreviewImage.WriteDesktop(dialog.FileName, viewModel.SceneDesign, viewModel.Backdrop);
+                StudioPreviewImage.WriteDesktop(dialog.FileName, viewModel.SceneDesign, viewModel.Backdrop, viewModel.RenderAspect);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException)
         {

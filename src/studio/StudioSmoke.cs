@@ -139,7 +139,14 @@ internal static class StudioSmoke
         Require(!surface.IsVisible && scene.Design == PreviewCatalog.Default.Design &&
                 scene.Angle == 22 && Descendants(scene).OfType<Viewport3D>().Any(), "3D model bindings");
         await SaveAsync(window, captures, "Editor-3D.png");
+        viewModel.Aspect = PreviewAspect.Portrait;
+        await LayoutAsync(window);
+        Require(scene.AspectRatio == 9d / 16 && surface.AspectRatio == scene.AspectRatio, "portrait aspect in both renderers");
+        await SaveAsync(window, captures, "Editor-Portrait.png");
         viewModel.Use3D = false;
+        viewModel.Aspect = PreviewAspect.Ultrawide;
+        Require(surface.AspectRatio == 21d / 9, "ultrawide aspect in 2D preview");
+        viewModel.Aspect = PreviewAspect.MatchDisplay;
 
         viewModel.NavigateCommand.Execute(StudioPage.Gallery);
         await LayoutAsync(window);
@@ -174,8 +181,8 @@ internal static class StudioSmoke
         var settingPickers = Descendants(window).OfType<ComboBox>().Where(control => control.IsVisible).ToArray();
         Require(viewModel.PageTitle == "Studio sozlamalari" &&
                 window.TryFindResource("StudioPalette") is StudioTheme.Light &&
-                settingPickers.Length == 2 && settingPickers.All(box =>
-                    Descendants(box).OfType<TextBlock>().Any(block => block.Text is "Yorug‘" or "O‘zbekcha")),
+                settingPickers.Length == 3 && settingPickers.All(box =>
+                    Descendants(box).OfType<TextBlock>().Any(block => block.Text is "Yorug‘" or "O‘zbekcha" or "Displeyga mos")),
             "settings, language and theme");
         await SaveAsync(window, captures, "Settings-Light-UZ.png");
         viewModel.Theme = StudioTheme.Contrast;
@@ -263,6 +270,12 @@ internal static class StudioSmoke
             {
                 var png = new PngBitmapDecoder(file, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
                 Require(png.Frames is [{ PixelWidth: 1920, PixelHeight: 1080 }], "full HD preview export");
+            }
+            WriteDesktop(image, viewModel.EditableDesign, PreviewBackdrop.Slate, 9d / 16);
+            using (var file = File.OpenRead(image))
+            {
+                var png = new PngBitmapDecoder(file, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
+                Require(png.Frames is [{ PixelWidth: 1080, PixelHeight: 1920 }], "portrait preview export");
             }
 
             var sample = viewModel.EditableDesign with { Finish = PreviewFinish.Glass, Height = 68, Layout = PreviewLayout.WideRight };

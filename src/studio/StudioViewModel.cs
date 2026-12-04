@@ -27,6 +27,7 @@ internal sealed class StudioViewModel : ObservableObject
     private StudioTheme theme;
     private bool use3D;
     private PreviewBackdrop backdrop;
+    private PreviewAspect aspect;
     private bool compare;
     private bool showShape;
     private bool sharedPreview;
@@ -57,6 +58,7 @@ internal sealed class StudioViewModel : ObservableObject
         theme = options.Theme;
         use3D = options.Use3D;
         backdrop = options.Backdrop;
+        aspect = options.Aspect;
         favorites = new HashSet<string>(options.Favorites ?? [], StringComparer.Ordinal);
         RestoreDesigns(options);
         sharedPreview = options.SharedPreview && sharedDraft is not null;
@@ -122,7 +124,7 @@ internal sealed class StudioViewModel : ObservableObject
     {
         var draft = PreviewFor(monitor);
         bool selected = monitor.Id == selectedMonitor?.Id;
-        return new MonitorCard(monitor, draft.Preset.Name, draft.Design, selected, !selected && !sharedPreview);
+        return new MonitorCard(monitor, draft.Preset.Name, draft.Design, selected, !selected && !sharedPreview, AspectFor(monitor));
     }).ToArray();
     public PresetCard[] Cards { get => cards; private set => SetProperty(ref cards, value); }
     public bool HasNoCards => cards.Length == 0;
@@ -166,6 +168,7 @@ internal sealed class StudioViewModel : ObservableObject
             var draft = PreviewFor(value);
             LoadDraft(draft.Preset, draft.Design);
             UpdateHistoryCommands();
+            OnPropertyChanged(nameof(RenderAspect));
             if (value.Id != "local" && value.Id != selectedMonitorId)
             {
                 selectedMonitorId = value.Id;
@@ -215,6 +218,32 @@ internal sealed class StudioViewModel : ObservableObject
         get => backdrop;
         set { if (SetProperty(ref backdrop, value)) SavePreferences(); }
     }
+    public PreviewAspect Aspect
+    {
+        get => aspect;
+        set
+        {
+            if (SetProperty(ref aspect, value))
+            {
+                OnPropertyChanged(nameof(RenderAspect));
+                OnPropertyChanged(nameof(MonitorCards));
+                SavePreferences();
+            }
+        }
+    }
+
+    public double RenderAspect => AspectFor(selectedMonitor);
+
+    private double AspectFor(StudioMonitor? monitor) => aspect switch
+    {
+        PreviewAspect.Landscape => DesktopArt.DefaultAspect,
+        PreviewAspect.Ultrawide => 21d / 9,
+        PreviewAspect.Portrait => 9d / 16,
+        _ => monitor?.AspectRatio ?? DesktopArt.DefaultAspect
+    };
+
+    public StudioChoice<PreviewAspect>[] Aspects => Enum.GetValues<PreviewAspect>()
+        .Select(value => new StudioChoice<PreviewAspect>(value, text[value.ToString()])).ToArray();
     public StudioChoice<PreviewBackdrop>[] Backdrops => Enum.GetValues<PreviewBackdrop>()
         .Select(value => new StudioChoice<PreviewBackdrop>(value, text[value + "Backdrop"])).ToArray();
     public StudioChoice<PreviewLayout>[] Layouts => Enum.GetValues<PreviewLayout>()
@@ -520,6 +549,8 @@ internal sealed class StudioViewModel : ObservableObject
             zone.Label = text[zone.Key];
         RefreshMonitorLabels();
         OnPropertyChanged(nameof(Text));
+        OnPropertyChanged(nameof(Aspects));
+        OnPropertyChanged(nameof(Aspect));
         OnPropertyChanged(nameof(Backdrops));
         OnPropertyChanged(nameof(Backdrop));
         OnPropertyChanged(nameof(Layouts));
@@ -655,7 +686,7 @@ internal sealed class StudioViewModel : ObservableObject
     internal StudioPreferences CreatePreferencesSnapshot() =>
         new()
         {
-            Language = language, Theme = theme, Use3D = use3D, Backdrop = backdrop, Favorites = [.. favorites],
+            Language = language, Theme = theme, Use3D = use3D, Backdrop = backdrop, Aspect = aspect, Favorites = [.. favorites],
             SelectedMonitorId = selectedMonitorId,
             SharedPreview = sharedPreview,
             SharedDraft = sharedDraft is null ? null : new SavedDraft(sharedDraft.Preset.Id, SavedDesign.From(sharedDraft.Design)),

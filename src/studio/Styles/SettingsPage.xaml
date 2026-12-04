@@ -22,7 +22,7 @@
                         <ComboBox Grid.Column="1" ItemsSource="{Binding Languages}" DisplayMemberPath="Label" SelectedValuePath="Value"
                                   SelectedValue="{Binding Language}" AutomationProperties.Name="{Binding Text[Language]}" />
                     </Grid>
-                    <Grid>
+                    <Grid Margin="0,0,0,16">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="205" />
@@ -32,6 +32,15 @@
                             <ToggleButton Content="2D" IsChecked="{Binding Use2D}" MinWidth="48" Margin="0,0,5,0" />
                             <ToggleButton Content="3D" IsChecked="{Binding Use3D}" MinWidth="48" />
                         </StackPanel>
+                    </Grid>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="205" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="{Binding Text[Aspect]}" VerticalAlignment="Center" Margin="0,0,15,0" TextWrapping="Wrap" />
+                        <ComboBox Grid.Column="1" ItemsSource="{Binding Aspects}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                                  SelectedValue="{Binding Aspect}" AutomationProperties.Name="{Binding Text[Aspect]}" />
                     </Grid>
                 </StackPanel>
             </Border>

@@ -8,16 +8,22 @@ namespace WinTkaa.Studio;
 
 internal static class StudioPreviewImage
 {
-    public static void WriteDesktop(string path, PreviewDesign design, PreviewBackdrop backdrop) =>
-        WritePng(path, RenderDesktop(design, backdrop, 1920, 1080));
+    public static void WriteDesktop(string path, PreviewDesign design, PreviewBackdrop backdrop,
+        double aspect = DesktopArt.DefaultAspect)
+    {
+        int height = aspect < 1 ? 1920 : 1080;
+        int width = (int)Math.Round(aspect * height);
+        WritePng(path, RenderDesktop(design, backdrop, width, height));
+    }
 
     public static BitmapSource RenderDesktop(PreviewDesign design, PreviewBackdrop backdrop, int width, int height)
     {
         var art = new DrawingVisual();
+        double aspect = (double)width / height;
         using (var context = art.RenderOpen())
         {
-            context.PushTransform(new ScaleTransform(width / DesktopArt.Width, height / DesktopArt.Height));
-            DesktopArt.Draw(context, design, backdrop, thumbnail: false);
+            context.PushTransform(new ScaleTransform(width / DesktopArt.CanvasWidth(aspect), height / DesktopArt.Height));
+            DesktopArt.Draw(context, design, backdrop, thumbnail: false, aspect);
             context.Pop();
         }
         return Render(art, width, height, 96);

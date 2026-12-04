@@ -13,6 +13,7 @@ internal sealed record StudioPreferences
         ? StudioTheme.Contrast : StudioTheme.Dark;
     public bool Use3D { get; init; }
     public PreviewBackdrop Backdrop { get; init; }
+    public PreviewAspect Aspect { get; init; }
     public string[] Favorites { get; init; } = [];
     public string? SelectedMonitorId { get; init; }
     public bool SharedPreview { get; init; }
@@ -30,7 +31,7 @@ internal sealed record StudioPreferences
         {
             var settings = JsonSerializer.Deserialize<StudioPreferences>(File.ReadAllText(path ?? FilePath));
             return settings is not null && Enum.IsDefined(settings.Language) && Enum.IsDefined(settings.Theme) &&
-                Enum.IsDefined(settings.Backdrop) ? settings : new StudioPreferences();
+                Enum.IsDefined(settings.Backdrop) && Enum.IsDefined(settings.Aspect) ? settings : new StudioPreferences();
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException)
         {

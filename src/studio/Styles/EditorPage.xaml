@@ -60,9 +60,9 @@
                                           AutomationProperties.Name="{Binding Text[Backdrop]}" />
                             </Grid>
 
-                            <local:PreviewSurface Grid.Row="1" Design="{Binding SceneDesign}" Backdrop="{Binding Backdrop}"
+                            <local:PreviewSurface Grid.Row="1" Design="{Binding SceneDesign}" Backdrop="{Binding Backdrop}" AspectRatio="{Binding RenderAspect}"
                                                   Margin="12,14,12,14" Visibility="{Binding Use2D, Converter={StaticResource Visible}}" />
-                            <local:MonitorScene3D Grid.Row="1" Design="{Binding SceneDesign}" Backdrop="{Binding Backdrop}"
+                            <local:MonitorScene3D Grid.Row="1" Design="{Binding SceneDesign}" Backdrop="{Binding Backdrop}" AspectRatio="{Binding RenderAspect}"
                                                   Angle="{Binding Rotation, Mode=TwoWay}" Margin="7"
                                                   Visibility="{Binding Use3D, Converter={StaticResource Visible}}" />
                             <Grid Grid.Row="2" Margin="12,0,12,9">
@@ -86,7 +86,7 @@
                                 </Grid.RowDefinitions>
                                 <TextBlock Text="{Binding Text[Detail]}" Style="{StaticResource SectionLabel}"
                                            Margin="0,0,0,3" HorizontalAlignment="Center" />
-                                <local:PreviewSurface Grid.Row="1" Design="{Binding SceneDesign}" Backdrop="{Binding Backdrop}"
+                                <local:PreviewSurface Grid.Row="1" Design="{Binding SceneDesign}" Backdrop="{Binding Backdrop}" AspectRatio="{Binding RenderAspect}"
                                                       Detail="True" />
                             </Grid>
                             <UniformGrid Grid.Row="2" Columns="2" Margin="12,0,12,9"
@@ -94,13 +94,13 @@
                                 <StackPanel Margin="0,0,4,0">
                                     <TextBlock Text="{Binding Text[Before]}" Style="{StaticResource SectionLabel}"
                                                HorizontalAlignment="Center" />
-                                    <local:PreviewSurface Design="{Binding SceneDesign}" Backdrop="{Binding Backdrop}"
+                                    <local:PreviewSurface Design="{Binding SceneDesign}" Backdrop="{Binding Backdrop}" AspectRatio="{Binding RenderAspect}"
                                                           Height="47" Detail="True" />
                                 </StackPanel>
                                 <StackPanel Margin="4,0,0,0">
                                     <TextBlock Text="{Binding Text[DraftView]}" Style="{StaticResource SectionLabel}"
                                                HorizontalAlignment="Center" Foreground="{DynamicResource AccentBrush}" />
-                                    <local:PreviewSurface Design="{Binding EditableDesign}" Backdrop="{Binding Backdrop}"
+                                    <local:PreviewSurface Design="{Binding EditableDesign}" Backdrop="{Binding Backdrop}" AspectRatio="{Binding RenderAspect}"
                                                           Height="47" Detail="True" />
                                 </StackPanel>
                             </UniformGrid>
