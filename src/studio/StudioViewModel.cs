@@ -10,9 +10,15 @@ using WinTkaa.Contracts;
 
 namespace WinTkaa.Studio;
 
-public enum StudioPage { Editor, Gallery, Settings }
+public enum StudioPage { Editor, Gallery, Displays, Settings }
 
-internal sealed record StudioMonitor(string Id, string Label);
+internal sealed record StudioMonitor(string Id, string Name, int Width = 0, int Height = 0)
+{
+    public string Resolution => Width > 0 && Height > 0 ? $"{Width} × {Height}" : "";
+    public string Label => Resolution.Length > 0 ? $"{Name}  ·  {Resolution}" : Name;
+}
+
+internal sealed record MonitorCard(StudioMonitor Monitor, string PresetName, PreviewDesign Design, bool IsActive);
 internal sealed record StudioChoice<T>(T Value, string Label);
 internal sealed class PresetCard(StudioPreset preset, string category, bool favorite, bool current)
     : ObservableObject
@@ -51,11 +57,11 @@ internal sealed class ZoneEditor : ObservableObject
         Choice(0x77AA94), Choice(0x795062), Choice(0xAC7273), Choice(0xD2A078)
     ];
 
-    private readonly Action changed;
+    private readonly Action<string> changed;
     private ZoneAppearance appearance;
     private string label;
 
-    public ZoneEditor(string key, ZoneAppearance appearance, Action changed)
+    public ZoneEditor(string key, ZoneAppearance appearance, Action<string> changed)
     {
         Key = key;
         label = key;
@@ -101,7 +107,7 @@ internal sealed class ZoneEditor : ObservableObject
             if (updated != appearance)
             {
                 Appearance = updated;
-                changed();
+                changed(Key + nameof(Opacity));
             }
         }
     }
@@ -119,7 +125,7 @@ internal sealed class ZoneEditor : ObservableObject
             if (updated != appearance)
             {
                 Appearance = updated;
-                changed();
+                changed(Key + nameof(Tint));
             }
         }
     }
@@ -136,8 +142,6 @@ internal sealed class ZoneEditor : ObservableObject
 
 internal sealed class StudioViewModel : ObservableObject
 {
-    private sealed record MonitorDraft(StudioPreset Preset, PreviewDesign Design);
-
     private readonly CoreClient client;
     private readonly CancellationToken lifetime;
     private readonly DispatcherTimer? preferenceTimer;
@@ -145,6 +149,7 @@ internal sealed class StudioViewModel : ObservableObject
     private string? selectedMonitorId;
     private bool preferencesPending;
     private readonly Dictionary<string, MonitorDraft> drafts = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, PreviewHistory> histories = new(StringComparer.Ordinal);
     private readonly HashSet<string> favorites;
     private StudioPage page;
     private StudioText text;
@@ -196,7 +201,7 @@ internal sealed class StudioViewModel : ObservableObject
         {
             if (card is null)
                 return;
-            LoadDraft(card.Preset, card.Design);
+            ApplyPreset(card.Preset);
             Page = StudioPage.Editor;
         });
         ToggleFavoriteCommand = new RelayCommand<PresetCard>(card =>
@@ -210,7 +215,21 @@ internal sealed class StudioViewModel : ObservableObject
                 RefreshCards();
             SavePreferences();
         });
-        ResetCommand = new RelayCommand(() => LoadDraft(preset, preset.Design));
+        SelectDisplayCommand = new RelayCommand<MonitorCard>(card =>
+        {
+            if (card is null)
+                return;
+            SelectedMonitor = card.Monitor;
+            Page = StudioPage.Editor;
+        });
+        CopyDisplayCommand = new RelayCommand<MonitorCard>(card =>
+        {
+            if (card is not null && selectedMonitor is { } monitor && card.Monitor.Id != monitor.Id)
+                CopyPreviewTo(card.Monitor);
+        });
+        ResetCommand = new RelayCommand(() => ApplyPreset(preset));
+        UndoCommand = new RelayCommand(Undo, () => IsEditor && CurrentHistory?.CanUndo == true);
+        RedoCommand = new RelayCommand(Redo, () => IsEditor && CurrentHistory?.CanRedo == true);
         RefreshLocalizedLabels();
     }
 
@@ -218,10 +237,19 @@ internal sealed class StudioViewModel : ObservableObject
     public IRelayCommand<StudioPage> NavigateCommand { get; }
     public IRelayCommand<PresetCard> OpenPresetCommand { get; }
     public IRelayCommand<PresetCard> ToggleFavoriteCommand { get; }
+    public IRelayCommand<MonitorCard> SelectDisplayCommand { get; }
+    public IRelayCommand<MonitorCard> CopyDisplayCommand { get; }
     public IRelayCommand ResetCommand { get; }
+    public IRelayCommand UndoCommand { get; }
+    public IRelayCommand RedoCommand { get; }
     public ZoneEditor[] Zones { get; }
     public StudioText Text => text;
     public StudioMonitor[] Monitors { get => monitors; private set => SetProperty(ref monitors, value); }
+    public MonitorCard[] MonitorCards => Monitors.Select(monitor =>
+    {
+        var draft = PreviewFor(monitor);
+        return new MonitorCard(monitor, draft.Preset.Name, draft.Design, monitor.Id == selectedMonitor?.Id);
+    }).ToArray();
     public PresetCard[] Cards { get => cards; private set => SetProperty(ref cards, value); }
     public bool HasNoCards => cards.Length == 0;
     public string GalleryCount => string.Format(CultureInfo.CurrentCulture, text["GalleryCount"], cards.Length);
@@ -239,13 +267,18 @@ internal sealed class StudioViewModel : ObservableObject
                 return;
             OnPropertyChanged(nameof(IsEditor));
             OnPropertyChanged(nameof(IsGallery));
+            OnPropertyChanged(nameof(IsDisplays));
             OnPropertyChanged(nameof(IsSettings));
             OnPropertyChanged(nameof(PageTitle));
+            if (IsDisplays)
+                OnPropertyChanged(nameof(MonitorCards));
+            UpdateHistoryCommands();
         }
     }
 
     public bool IsEditor => page == StudioPage.Editor;
     public bool IsGallery => page == StudioPage.Gallery;
+    public bool IsDisplays => page == StudioPage.Displays;
     public bool IsSettings => page == StudioPage.Settings;
     public string PageTitle => text[page + "Title"];
 
@@ -256,15 +289,16 @@ internal sealed class StudioViewModel : ObservableObject
         {
             if (value is null || !SetProperty(ref selectedMonitor, value))
                 return;
-            if (drafts.TryGetValue(value.Id, out var draft))
-                LoadDraft(draft.Preset, draft.Design);
-            else
-                LoadDraft(PreviewCatalog.Default, PreviewCatalog.Default.Design);
+            var draft = PreviewFor(value);
+            LoadDraft(draft.Preset, draft.Design);
+            UpdateHistoryCommands();
             if (value.Id != "local" && value.Id != selectedMonitorId)
             {
                 selectedMonitorId = value.Id;
                 SavePreferences();
             }
+            if (IsDisplays)
+                OnPropertyChanged(nameof(MonitorCards));
         }
     }
 
@@ -308,6 +342,8 @@ internal sealed class StudioViewModel : ObservableObject
     }
     public StudioChoice<PreviewBackdrop>[] Backdrops => Enum.GetValues<PreviewBackdrop>()
         .Select(value => new StudioChoice<PreviewBackdrop>(value, text[value + "Backdrop"])).ToArray();
+    public StudioChoice<PreviewLayout>[] Layouts => Enum.GetValues<PreviewLayout>()
+        .Select(value => new StudioChoice<PreviewLayout>(value, text[value.ToString()])).ToArray();
     public StudioChoice<PreviewFinish>[] Materials => Enum.GetValues<PreviewFinish>()
         .Select(value => new StudioChoice<PreviewFinish>(value, text[value.ToString()])).ToArray();
     public StudioChoice<StudioLanguage>[] Languages { get; } =
@@ -358,11 +394,92 @@ internal sealed class StudioViewModel : ObservableObject
     private IEnumerable<StudioPreset> AllPresets => PreviewCatalog.Presets.Concat(userPresets);
     public PreviewDesign EditableDesign => design;
     public PreviewDesign SceneDesign => compare ? PreviewCatalog.ReferenceDesign : design;
-    public double Width { get => design.Width; set => UpdateDesign(design with { Width = value }); }
-    public double Radius { get => design.Radius; set => UpdateDesign(design with { Radius = value }); }
-    public double Gap { get => design.Gap; set => UpdateDesign(design with { Gap = value }); }
-    public double PanelHeight { get => design.Height; set => UpdateDesign(design with { Height = value }); }
-    public PreviewFinish Finish { get => design.Finish; set => UpdateDesign(design with { Finish = value }); }
+    public double Width { get => design.Width; set => EditDesign(design with { Width = value }, nameof(Width)); }
+    public double Radius { get => design.Radius; set => EditDesign(design with { Radius = value }, nameof(Radius)); }
+    public double Gap { get => design.Gap; set => EditDesign(design with { Gap = value }, nameof(Gap)); }
+    public double PanelHeight { get => design.Height; set => EditDesign(design with { Height = value }, nameof(PanelHeight)); }
+    public PreviewFinish Finish { get => design.Finish; set => EditDesign(design with { Finish = value }, nameof(Finish)); }
+
+    public PreviewLayout Layout { get => design.Layout; set => EditDesign(design with { Layout = value }, nameof(Layout)); }
+
+    private PreviewHistory? CurrentHistory =>
+        selectedMonitor is not null ? histories.GetValueOrDefault(selectedMonitor.Id) : null;
+
+    private MonitorDraft CurrentDraft => new(preset, design);
+
+    private void ApplyPreset(StudioPreset source)
+    {
+        if (CurrentDraft == new MonitorDraft(source, source.Design))
+        {
+            Compare = false;
+            return;
+        }
+
+        RecordEdit(null);
+        LoadDraft(source, source.Design);
+    }
+
+    private void EditDesign(PreviewDesign value, string group)
+    {
+        if (value == design)
+            return;
+
+        RecordEdit(group);
+        UpdateDesign(value);
+    }
+
+    private void RecordEdit(string? group)
+    {
+        if (selectedMonitor is not { } monitor)
+            return;
+
+        HistoryFor(monitor).Record(CurrentDraft, group);
+        UpdateHistoryCommands();
+    }
+
+    private PreviewHistory HistoryFor(StudioMonitor monitor)
+    {
+        if (!histories.TryGetValue(monitor.Id, out var history))
+        {
+            history = new PreviewHistory();
+            histories.Add(monitor.Id, history);
+        }
+        return history;
+    }
+
+    private MonitorDraft PreviewFor(StudioMonitor monitor) =>
+        drafts.GetValueOrDefault(monitor.Id) ?? new MonitorDraft(PreviewCatalog.Default, PreviewCatalog.Default.Design);
+
+    private void CopyPreviewTo(StudioMonitor destination)
+    {
+        var previous = PreviewFor(destination);
+        if (previous == CurrentDraft)
+            return;
+        HistoryFor(destination).Record(previous, group: null);
+        drafts[destination.Id] = CurrentDraft;
+        OnPropertyChanged(nameof(MonitorCards));
+        SavePreferences();
+    }
+
+    private void Undo()
+    {
+        if (CurrentHistory?.Undo(CurrentDraft) is { } restored)
+            LoadDraft(restored.Preset, restored.Design);
+        UpdateHistoryCommands();
+    }
+
+    private void Redo()
+    {
+        if (CurrentHistory?.Redo(CurrentDraft) is { } restored)
+            LoadDraft(restored.Preset, restored.Design);
+        UpdateHistoryCommands();
+    }
+
+    private void UpdateHistoryCommands()
+    {
+        UndoCommand.NotifyCanExecuteChanged();
+        RedoCommand.NotifyCanExecuteChanged();
+    }
 
     public async Task RefreshAsync()
     {
@@ -406,13 +523,25 @@ internal sealed class StudioViewModel : ObservableObject
         {
             string label = monitor.Primary ? text["PrimaryDisplay"]
                 : string.Format(CultureInfo.CurrentCulture, text["NumberedDisplay"], index + 1);
-            return new StudioMonitor(monitor.Id, $"{label}  ·  {monitor.Width} × {monitor.Height}");
+            return new StudioMonitor(monitor.Id, label, monitor.Width, monitor.Height);
         }).ToArray();
         if (list.Length == 0)
             list = [new StudioMonitor("local", text["OfflineMonitor"])];
         string? previousId = selectedMonitorId ?? selectedMonitor?.Id;
         Monitors = list;
-        SelectedMonitor = list.FirstOrDefault(monitor => monitor.Id == previousId) ?? list[0];
+        var choice = list.FirstOrDefault(monitor => monitor.Id == previousId) ?? list[0];
+        if (choice == selectedMonitor)
+        {
+            selectedMonitor = choice;
+            OnPropertyChanged(nameof(SelectedMonitor));
+        }
+        else
+        {
+            SelectedMonitor = choice;
+        }
+
+        if (IsDisplays)
+            OnPropertyChanged(nameof(MonitorCards));
     }
 
     private void LoadDraft(StudioPreset source, PreviewDesign value)
@@ -429,12 +558,12 @@ internal sealed class StudioViewModel : ObservableObject
         OnPropertyChanged(nameof(PresetFamily));
     }
 
-    private void UpdateZones() => UpdateDesign(design with
+    private void UpdateZones(string group) => EditDesign(design with
     {
         Left = Zones[0].Appearance,
         Center = Zones[1].Appearance,
         Right = Zones[2].Appearance
-    });
+    }, group);
 
     private void UpdateDesign(PreviewDesign value)
     {
@@ -458,6 +587,7 @@ internal sealed class StudioViewModel : ObservableObject
         if (previous.Gap != value.Gap) OnPropertyChanged(nameof(Gap));
         if (previous.Height != value.Height) OnPropertyChanged(nameof(PanelHeight));
         if (previous.Finish != value.Finish) OnPropertyChanged(nameof(Finish));
+        if (previous.Layout != value.Layout) OnPropertyChanged(nameof(Layout));
     }
 
     private void RefreshLocalizedLabels()
@@ -468,6 +598,8 @@ internal sealed class StudioViewModel : ObservableObject
         OnPropertyChanged(nameof(Text));
         OnPropertyChanged(nameof(Backdrops));
         OnPropertyChanged(nameof(Backdrop));
+        OnPropertyChanged(nameof(Layouts));
+        OnPropertyChanged(nameof(Layout));
         OnPropertyChanged(nameof(Materials));
         OnPropertyChanged(nameof(Finish));
         OnPropertyChanged(nameof(Themes));
@@ -498,7 +630,7 @@ internal sealed class StudioViewModel : ObservableObject
     {
         var custom = new StudioPreset("custom-" + Guid.NewGuid().ToString("N"), name.Trim(), "Custom", appearance);
         userPresets.Add(custom);
-        LoadDraft(custom, appearance);
+        ApplyPreset(custom);
         Family = "All";
         Search = "";
         FavoritesOnly = false;

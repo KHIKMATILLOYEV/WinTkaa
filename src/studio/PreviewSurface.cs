@@ -128,15 +128,24 @@ internal static class DesktopArt
         double panelWidth = Width * design.Width / 100;
         double leftEdge = (Width - panelWidth) / 2;
         double useGap = design.Gap * (thumbnail ? 1.3 : 1.8);
-        double middle = panelWidth * 0.46 - useGap;
-        double side = (panelWidth - middle - 2 * useGap) / 2;
+        (double leftWeight, double centerWeight) = design.Layout switch
+        {
+            PreviewLayout.WideCenter => (0.16, 0.68),
+            PreviewLayout.WideLeft => (0.42, 0.40),
+            PreviewLayout.WideRight => (0.18, 0.40),
+            _ => (0.27, 0.46)
+        };
+        double zonedWidth = panelWidth - 2 * useGap;
+        double leftWidth = zonedWidth * leftWeight;
+        double centerWidth = zonedWidth * centerWeight;
+        double rightWidth = zonedWidth - leftWidth - centerWidth;
         double panelHeight = design.Height * (thumbnail ? 2.1 : 1);
         double bottom = thumbnail ? 122 : design.Width >= 99 && design.Radius < 3 ? 0 : 16;
         double y = Height - bottom - panelHeight;
 
-        var left = new Rect(leftEdge, y, side, panelHeight);
-        var center = new Rect(left.Right + useGap, y, middle, panelHeight);
-        var right = new Rect(center.Right + useGap, y, side, panelHeight);
+        var left = new Rect(leftEdge, y, leftWidth, panelHeight);
+        var center = new Rect(left.Right + useGap, y, centerWidth, panelHeight);
+        var right = new Rect(center.Right + useGap, y, rightWidth, panelHeight);
 
         DrawZone(context, left, design.Left, design.Radius, design.Finish);
         DrawZone(context, center, design.Center, design.Radius, design.Finish);

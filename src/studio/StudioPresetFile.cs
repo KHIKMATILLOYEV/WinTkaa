@@ -19,18 +19,19 @@ internal sealed record SavedZone(int Rgb, double Opacity)
 }
 
 internal sealed record SavedDesign(double Width, double Height, double Radius, double Gap,
-    PreviewFinish Finish, SavedZone Left, SavedZone Center, SavedZone Right)
+    PreviewFinish Finish, SavedZone Left, SavedZone Center, SavedZone Right,
+    PreviewLayout Layout = PreviewLayout.Balanced)
 {
     [JsonIgnore]
     public bool IsValid => Width is >= 64 and <= 100 && Height is >= 40 and <= 76 &&
-        Radius is >= 0 and <= 32 && Gap is >= 0 and <= 18 && Enum.IsDefined(Finish) &&
+        Radius is >= 0 and <= 32 && Gap is >= 0 and <= 18 && Enum.IsDefined(Finish) && Enum.IsDefined(Layout) &&
         Left is { IsValid: true } && Center is { IsValid: true } && Right is { IsValid: true };
 
     public static SavedDesign From(PreviewDesign design) => new(design.Width, design.Height, design.Radius,
-        design.Gap, design.Finish, SavedZone.From(design.Left), SavedZone.From(design.Center), SavedZone.From(design.Right));
+        design.Gap, design.Finish, SavedZone.From(design.Left), SavedZone.From(design.Center), SavedZone.From(design.Right), design.Layout);
 
     public PreviewDesign ToDesign() => new(Width, Radius, Gap,
-        Left.ToAppearance(), Center.ToAppearance(), Right.ToAppearance()) { Height = Height, Finish = Finish };
+        Left.ToAppearance(), Center.ToAppearance(), Right.ToAppearance()) { Height = Height, Finish = Finish, Layout = Layout };
 }
 
 internal sealed record SavedDraft(string PresetId, SavedDesign Design);
@@ -46,7 +47,11 @@ internal static class StudioPresetFile
     {
         WriteIndented = true,
         MaxDepth = 8,
-        Converters = { new JsonStringEnumConverter<PreviewFinish>(allowIntegerValues: false) }
+        Converters =
+        {
+            new JsonStringEnumConverter<PreviewFinish>(allowIntegerValues: false),
+            new JsonStringEnumConverter<PreviewLayout>(allowIntegerValues: false)
+        }
     };
 
     public static bool IsValidName(string? name) =>

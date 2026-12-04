@@ -87,6 +87,7 @@
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <ToggleButton Content="{Binding Text[Compare]}" IsChecked="{Binding Compare}" />
                         <DockPanel Grid.Column="1" Margin="15,0,1,0" MaxWidth="280" HorizontalAlignment="Stretch"
@@ -96,6 +97,12 @@
                             <Slider Minimum="-40" Maximum="40" Value="{Binding Rotation}"
                                     AutomationProperties.Name="{Binding Text[Rotate]}" VerticalAlignment="Center" />
                         </DockPanel>
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="7,0,0,0">
+                            <Button Content="↶" Command="{Binding UndoCommand}" Width="35" Padding="0" FontSize="19"
+                                    ToolTip="{Binding Text[Undo]}" AutomationProperties.Name="{Binding Text[Undo]}" />
+                            <Button Content="↷" Command="{Binding RedoCommand}" Width="35" Padding="0" FontSize="19" Margin="5,0,0,0"
+                                    ToolTip="{Binding Text[Redo]}" AutomationProperties.Name="{Binding Text[Redo]}" />
+                        </StackPanel>
                     </Grid>
                 </Grid>
             </Border>
@@ -194,10 +201,22 @@
                             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                                           Visibility="{Binding ShowShape, Converter={StaticResource Visible}}">
                                 <StackPanel>
-                                    <TextBlock Text="{Binding Text[Material]}" Style="{StaticResource SectionLabel}" Margin="0,0,0,6" />
-                                    <ComboBox ItemsSource="{Binding Materials}" DisplayMemberPath="Label" SelectedValuePath="Value"
-                                              SelectedValue="{Binding Finish}" AutomationProperties.Name="{Binding Text[Material]}"
-                                              Margin="0,0,0,14" />
+                                    <Grid Margin="0,0,0,13">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Margin="0,0,5,0">
+                                            <TextBlock Text="{Binding Text[Material]}" Style="{StaticResource SectionLabel}" Margin="0,0,0,6" />
+                                            <ComboBox ItemsSource="{Binding Materials}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                                                      SelectedValue="{Binding Finish}" AutomationProperties.Name="{Binding Text[Material]}" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="1" Margin="5,0,0,0">
+                                            <TextBlock Text="{Binding Text[Layout]}" Style="{StaticResource SectionLabel}" Margin="0,0,0,6" />
+                                            <ComboBox ItemsSource="{Binding Layouts}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                                                      SelectedValue="{Binding Layout}" AutomationProperties.Name="{Binding Text[Layout]}" />
+                                        </StackPanel>
+                                    </Grid>
                                     <TextBlock Text="{Binding Text[Geometry]}" AutomationProperties.HeadingLevel="Level3"
                                                Style="{StaticResource SectionLabel}" Margin="0,0,0,7" />
                                     <DockPanel>

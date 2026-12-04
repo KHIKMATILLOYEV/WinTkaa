@@ -45,6 +45,11 @@ internal static class StudioSmoke
         viewModel.Gap = 13;
         viewModel.PanelHeight = 68;
         viewModel.Finish = PreviewFinish.Metallic;
+        viewModel.Layout = PreviewLayout.WideLeft;
+        viewModel.UndoCommand.Execute(null);
+        Require(surface.Design?.Layout == PreviewLayout.Balanced, "preview undo");
+        viewModel.RedoCommand.Execute(null);
+        Require(surface.Design?.Layout == PreviewLayout.WideLeft, "preview redo");
         viewModel.Backdrop = PreviewBackdrop.Daylight;
         Require(surface.Backdrop == PreviewBackdrop.Daylight &&
                 surface.Design is { Width: 73, Radius: 26, Gap: 13, Height: 68, Finish: PreviewFinish.Metallic,
@@ -52,9 +57,26 @@ internal static class StudioSmoke
                 surface.Design.Center.Color == Color.FromRgb(0x4E, 0xA2, 0xC7) &&
                 detail.Design == surface.Design && detail.Backdrop == surface.Backdrop, "preview updates from inspector");
         viewModel.SelectedMonitor = secondMonitor;
-        Require(surface.Design == PreviewCatalog.Default.Design, "independent preview per display");
+        Require(surface.Design == PreviewCatalog.Default.Design && !viewModel.UndoCommand.CanExecute(null),
+            "independent preview and history per display");
         viewModel.SelectedMonitor = firstMonitor;
         Require(surface.Design is { Width: 73, Center.Opacity: 45 }, "display draft restored");
+
+        viewModel.NavigateCommand.Execute(StudioPage.Displays);
+        await LayoutAsync(window);
+        var cards = viewModel.MonitorCards;
+        Require(cards is [{ IsActive: true, Design.Width: 73 }, { IsActive: false, Design.Width: 88 }] &&
+                Descendants(window).OfType<PreviewSurface>().Count(view => view.IsVisible) == 2,
+            "display page reflects independent drafts");
+        await SaveAsync(window, captures, "Displays.png");
+        viewModel.CopyDisplayCommand.Execute(cards[1]);
+        viewModel.SelectDisplayCommand.Execute(viewModel.MonitorCards[1]);
+        Require(viewModel.IsEditor && viewModel.SelectedMonitor?.Id == secondMonitor.Id &&
+                surface.Design == cards[0].Design, "copy preview to second display");
+        viewModel.UndoCommand.Execute(null);
+        Require(surface.Design == PreviewCatalog.Default.Design, "undo copied preview on destination");
+        viewModel.SelectedMonitor = firstMonitor;
+        Require(surface.Design == cards[0].Design, "copy leaves source preview intact");
         viewModel.Compare = true;
         Require(surface.Design == PreviewCatalog.ReferenceDesign, "reference comparison");
         viewModel.Zones[1].IsTintPickerOpen = true;
@@ -131,7 +153,7 @@ internal static class StudioSmoke
         var temporary = Directory.CreateTempSubdirectory("WinTkaa-Studio-");
         try
         {
-            var sample = viewModel.EditableDesign with { Finish = PreviewFinish.Glass, Height = 68 };
+            var sample = viewModel.EditableDesign with { Finish = PreviewFinish.Glass, Height = 68, Layout = PreviewLayout.WideRight };
             const string name = "Вечер / Oqshom";
             string path = Path.Combine(temporary.FullName, "edited.wintkaa.json");
             StudioPresetFile.Write(path, name, sample);

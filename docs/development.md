@@ -40,11 +40,21 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\build.ps1 -Confi
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\test.ps1 -Configuration Release
 ```
 
-Core находится в `out\native\windows-x64\src\core\<Debug или Release>\WinTkaa.Core.exe` и выводит `WinTkaa.Core M02`. Studio находится в `src\studio\bin\<Debug или Release>\net10.0-windows\win-x64\WinTkaa.exe` и открывает окно проверки WPF. Скрипт сборки копирует Core рядом со Studio. Дымовой запуск создаёт окно без показа, запускает Core и проверяет IPC. CTest и `dotnet test` проверяют протокол, неправильные данные и дедлайн. Сценарии M01 и правила `.gitignore` тоже запускаются.
+Core находится в `out\native\windows-x64\src\core\<Debug или Release>\WinTkaa.Core.exe` и выводит `WinTkaa.Core M02`. Studio находится в `src\studio\bin\<Debug или Release>\net10.0-windows\win-x64\WinTkaa.exe` и открывает редактор. Скрипт сборки копирует Core рядом со Studio. Дымовой запуск проверяет редактор за пределами рабочей области, запускает Core и проверяет IPC. CTest и `dotnet test` проверяют протокол, неправильные данные и дедлайн. Сценарии M01 и правила `.gitignore` тоже запускаются.
 
 ## CI
 
 `.github/workflows/ci.yml` запускает те же команды на `windows-2022` для Debug и Release. Образ содержит Visual Studio 2022/v143. [GitHub Actions](https://github.com/KHIKMATILLOYEV/WinTkaa/actions) Локальные результаты и ограничения записаны в [отчёте M03](test-reports/M03.md).
+
+## Визуальный предпросмотр Studio
+
+Windows CI публикует автономный архив `WinTkaa-Studio-Preview-Windows-x64` и снимки `WinTkaa-Studio-Captures`. Распакуйте архив целиком и запустите `WinTkaa.exe`. Для автономной сборки отдельная установка .NET не требуется.
+
+«Редактор» показывает материалы, геометрию, цвета и непрозрачность трёх зон. Строка под дисплеем показывает панель крупным планом. В 3D модель можно поворачивать мышью или ползунком. `Ctrl+Z` и `Ctrl+Y` отменяют и повторяют изменения текущего дисплея.
+
+«Дисплеи» показывает отдельные черновики и позволяет копировать стиль из выбранного дисплея. Черновики, тема, язык и пользовательские пресеты сохраняются в `%LOCALAPPDATA%\WinTkaa\Studio\preferences.json`. Экспорт и импорт переносят один пресет в формате `.wintkaa.json`.
+
+Core подключается в режиме симуляции. Параметры редактора влияют на предпросмотр Studio.
 
 ## Диагностика Explorer M04
 

@@ -5,6 +5,7 @@ namespace WinTkaa.Studio;
 
 public enum PreviewFinish { Matte, Glass, Gradient, Metallic, Solid }
 public enum PreviewBackdrop { Dusk, Daylight, Slate }
+public enum PreviewLayout { Balanced, WideCenter, WideLeft, WideRight }
 
 public sealed record ZoneAppearance(Color Color, double Opacity);
 
@@ -13,6 +14,7 @@ public sealed record PreviewDesign(double Width, double Radius, double Gap,
 {
     public double Height { get; init; } = 56;
     public PreviewFinish Finish { get; init; } = PreviewFinish.Matte;
+    public PreviewLayout Layout { get; init; }
 }
 
 internal sealed record StudioPreset(string Id, string Name, string Family, PreviewDesign Design);
@@ -97,6 +99,13 @@ internal static class PreviewCatalog
             new ZoneAppearance(ToColor(rightTint ?? tint), right))
         {
             Height = height,
+            Layout = id switch
+            {
+                "float-center" or "center-focus" or "compact-island" or "ultra-focus" => PreviewLayout.WideCenter,
+                "left-accent" or "asymmetric-balance" => PreviewLayout.WideLeft,
+                "tray-capsule" => PreviewLayout.WideRight,
+                _ => PreviewLayout.Balanced
+            },
             Finish = family switch
             {
                 "Glass" => PreviewFinish.Glass,
