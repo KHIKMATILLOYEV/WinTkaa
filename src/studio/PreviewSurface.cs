@@ -18,6 +18,26 @@ public sealed class PreviewSurface : FrameworkElement
         nameof(Thumbnail), typeof(bool), typeof(PreviewSurface),
         new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.AffectsRender));
 
+    public static readonly DependencyProperty BackdropProperty = DependencyProperty.Register(
+        nameof(Backdrop), typeof(PreviewBackdrop), typeof(PreviewSurface),
+        new FrameworkPropertyMetadata(PreviewBackdrop.Dusk, FrameworkPropertyMetadataOptions.AffectsRender));
+
+    public static readonly DependencyProperty DetailProperty = DependencyProperty.Register(
+        nameof(Detail), typeof(bool), typeof(PreviewSurface),
+        new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.AffectsRender));
+
+    public bool Detail
+    {
+        get => (bool)GetValue(DetailProperty);
+        set => SetValue(DetailProperty, value);
+    }
+
+    public PreviewBackdrop Backdrop
+    {
+        get => (PreviewBackdrop)GetValue(BackdropProperty);
+        set => SetValue(BackdropProperty, value);
+    }
+
     public PreviewDesign? Design
     {
         get => (PreviewDesign?)GetValue(DesignProperty);
@@ -35,14 +55,19 @@ public sealed class PreviewSurface : FrameworkElement
         if (Design is null || RenderSize.Width <= 0 || RenderSize.Height <= 0)
             return;
 
-        double scale = Math.Min(RenderSize.Width / DesktopArt.Width, RenderSize.Height / DesktopArt.Height);
+        double visibleHeight = Detail ? 112 : DesktopArt.Height;
+        double scale = Math.Min(RenderSize.Width / DesktopArt.Width, RenderSize.Height / visibleHeight);
         double width = DesktopArt.Width * scale;
-        double height = DesktopArt.Height * scale;
+        double height = visibleHeight * scale;
         context.PushTransform(new TranslateTransform((RenderSize.Width - width) / 2, (RenderSize.Height - height) / 2));
         context.PushTransform(new ScaleTransform(scale, scale));
-        var bounds = new Rect(0, 0, DesktopArt.Width, DesktopArt.Height);
+        var bounds = new Rect(0, 0, DesktopArt.Width, visibleHeight);
         context.PushClip(new RectangleGeometry(bounds, 20, 20));
-        DesktopArt.Draw(context, Design, Thumbnail);
+        if (Detail)
+            context.PushTransform(new TranslateTransform(0, visibleHeight - DesktopArt.Height));
+        DesktopArt.Draw(context, Design, Backdrop, Thumbnail);
+        if (Detail)
+            context.Pop();
         context.Pop();
         context.DrawRoundedRectangle(null, new Pen(DesktopArt.Brush(0x65718B), 2), bounds, 20, 20);
         context.Pop();
@@ -56,17 +81,28 @@ internal static class DesktopArt
     internal const double Height = 630;
     private static readonly Rect Bounds = new(0, 0, Width, Height);
 
-    private static readonly Drawing Wallpaper = CreateWallpaper();
+    private static readonly Drawing[] Wallpapers =
+    [
+        CreateWallpaper(
+            [0x101927, 0x25334A, 0x3D466C, 0x233046, 0x52617A, 0x7A7399, 0x1A263E, 0x313E61, 0x5A507D,
+             0x26334B, 0x4B5378, 0x766391, 0x19283F, 0x303A5A, 0x4B416C, 0x111C30, 0x26344C, 0x41385B]),
+        CreateWallpaper(
+            [0xD7DEE9, 0xF1E9E5, 0xF9DAC6, 0xCCCDDB, 0xEEDCD7, 0xF5C1B3, 0xCFD9E4, 0xE1DCEB, 0xEFD0D2,
+             0xB6BBCF, 0xD0CBDC, 0xF0DFDF, 0xC0CEE0, 0xD1D7E5, 0xE6D1D6, 0xAAB8CE, 0xBDC5D8, 0xD5D2E0]),
+        CreateWallpaper(
+            [0x263237, 0x3E4D4F, 0x697572, 0x2F3D41, 0x596C69, 0x839589, 0x283738, 0x425853, 0x6D8173,
+             0x354343, 0x4A625C, 0x697B68, 0x263937, 0x435B55, 0x566A56, 0x1F2C2E, 0x384D48, 0x435B48])
+    ];
     private static readonly Brush Pale = Brush(0xEEEBFD);
     private static readonly Brush Dark = Brush(0x192419);
     private static readonly Brush[] AppColors =
         [Brush(0xCAE3DB), Brush(0xC9CEE2), Brush(0xD7C8EA), Brush(0xE5C69F), Brush(0xBDDCDF)];
 
-    internal static DrawingBrush Texture(PreviewDesign design)
+    internal static DrawingBrush Texture(PreviewDesign design, PreviewBackdrop backdrop)
     {
         var art = new DrawingGroup();
         using (DrawingContext context = art.Open())
-            Draw(context, design, thumbnail: false);
+            Draw(context, design, backdrop, thumbnail: false);
         var texture = new DrawingBrush(art)
         {
             ViewboxUnits = BrushMappingMode.Absolute,
@@ -77,9 +113,9 @@ internal static class DesktopArt
         return texture;
     }
 
-    internal static void Draw(DrawingContext context, PreviewDesign design, bool thumbnail)
+    internal static void Draw(DrawingContext context, PreviewDesign design, PreviewBackdrop backdrop, bool thumbnail)
     {
-        context.DrawDrawing(Wallpaper);
+        context.DrawDrawing(Wallpapers[(int)backdrop]);
 
         if (!thumbnail)
         {
@@ -94,7 +130,7 @@ internal static class DesktopArt
         double useGap = design.Gap * (thumbnail ? 1.3 : 1.8);
         double middle = panelWidth * 0.46 - useGap;
         double side = (panelWidth - middle - 2 * useGap) / 2;
-        double panelHeight = thumbnail ? 118 : 56;
+        double panelHeight = design.Height * (thumbnail ? 2.1 : 1);
         double bottom = thumbnail ? 122 : design.Width >= 99 && design.Radius < 3 ? 0 : 16;
         double y = Height - bottom - panelHeight;
 
@@ -102,14 +138,14 @@ internal static class DesktopArt
         var center = new Rect(left.Right + useGap, y, middle, panelHeight);
         var right = new Rect(center.Right + useGap, y, side, panelHeight);
 
-        DrawZone(context, left, design.Left, design.Radius);
-        DrawZone(context, center, design.Center, design.Radius);
-        DrawZone(context, right, design.Right, design.Radius);
+        DrawZone(context, left, design.Left, design.Radius, design.Finish);
+        DrawZone(context, center, design.Center, design.Radius, design.Finish);
+        DrawZone(context, right, design.Right, design.Radius, design.Finish);
 
         double cy = center.Top + center.Height / 2;
-        var leftInk = Ink(design.Left);
-        var centerInk = Ink(design.Center);
-        var rightInk = Ink(design.Right);
+        var leftInk = Ink(design.Left, backdrop);
+        var centerInk = Ink(design.Center, backdrop);
+        var rightInk = Ink(design.Right, backdrop);
         context.DrawRoundedRectangle(leftInk, null, new Rect(left.Left + 19, cy - 8, 16, 16), 5, 5);
         if (!thumbnail)
         {
@@ -146,37 +182,66 @@ internal static class DesktopArt
         }
     }
 
-    private static void DrawZone(DrawingContext context, Rect bounds, ZoneAppearance zone, double radius)
+    private static void DrawZone(DrawingContext context, Rect bounds, ZoneAppearance zone, double radius, PreviewFinish finish)
     {
         byte alpha = (byte)Math.Round(255 * zone.Opacity / 100);
         if (alpha == 0)
             return;
+
         double rounding = Math.Min(radius, bounds.Height / 2);
-        var fill = new SolidColorBrush(Color.FromArgb(alpha, zone.Color.R, zone.Color.G, zone.Color.B));
-        var edge = new SolidColorBrush(Color.FromArgb((byte)(alpha / 3), 224, 220, 250));
+        Color baseColor = Color.FromArgb(alpha, zone.Color.R, zone.Color.G, zone.Color.B);
+        Brush fill = finish switch
+        {
+            PreviewFinish.Glass => new LinearGradientBrush(Mix(baseColor, Colors.White, 0.26), baseColor, 95),
+            PreviewFinish.Gradient => new LinearGradientBrush(Mix(baseColor, Color.FromRgb(188, 148, 242), 0.32),
+                Mix(baseColor, Color.FromRgb(56, 166, 184), 0.27), 25),
+            PreviewFinish.Metallic => new LinearGradientBrush(new GradientStopCollection
+            {
+                new(Mix(baseColor, Colors.White, 0.38), 0),
+                new(baseColor, 0.46),
+                new(Mix(baseColor, Colors.White, 0.18), 0.52),
+                new(Mix(baseColor, Colors.Black, 0.18), 1)
+            }, new Point(0, 0), new Point(0, 1)),
+            _ => new SolidColorBrush(baseColor)
+        };
+        byte edgeAlpha = finish switch
+        {
+            PreviewFinish.Glass or PreviewFinish.Metallic => (byte)(alpha * 0.53),
+            PreviewFinish.Solid => (byte)(alpha * 0.75),
+            _ => (byte)(alpha / 3)
+        };
+        var edge = new SolidColorBrush(Color.FromArgb(edgeAlpha, 224, 220, 250));
         context.DrawRoundedRectangle(fill, new Pen(edge, 1.6), bounds, rounding, rounding);
     }
 
-    private static Brush Ink(ZoneAppearance zone) =>
-        zone.Opacity / 100 * (0.2126 * zone.Color.R + 0.7152 * zone.Color.G + 0.0722 * zone.Color.B) > 143
-            ? Dark : Pale;
+    private static Color Mix(Color source, Color other, double weight) => Color.FromArgb(source.A,
+        (byte)Math.Round(source.R + (other.R - source.R) * weight),
+        (byte)Math.Round(source.G + (other.G - source.G) * weight),
+        (byte)Math.Round(source.B + (other.B - source.B) * weight));
 
-    private static Drawing CreateWallpaper()
+    private static Brush Ink(ZoneAppearance zone, PreviewBackdrop backdrop)
+    {
+        double tint = 0.2126 * zone.Color.R + 0.7152 * zone.Color.G + 0.0722 * zone.Color.B;
+        double background = backdrop == PreviewBackdrop.Daylight ? 188 : 53;
+        return background + (tint - background) * zone.Opacity / 100 > 125 ? Dark : Pale;
+    }
+
+    private static Drawing CreateWallpaper(int[] shades)
     {
         var drawing = new DrawingGroup();
         using (DrawingContext context = drawing.Open())
         {
             context.PushClip(new RectangleGeometry(Bounds));
-            context.DrawRectangle(Gradient(0x101927, 0x25334A, 0x3D466C), null, Bounds);
-            context.DrawGeometry(Gradient(0x233046, 0x52617A, 0x7A7399), null, Geometry.Parse(
+            context.DrawRectangle(Gradient(shades[0], shades[1], shades[2]), null, Bounds);
+            context.DrawGeometry(Gradient(shades[3], shades[4], shades[5]), null, Geometry.Parse(
                 "M -90,432 C 157,260 339,92 521,49 C 710,3 793,147 923,138 C 1006,132 1091,52 1190,22 L 1190,680 L -90,680 Z"));
-            context.DrawGeometry(Gradient(0x1A263E, 0x313E61, 0x5A507D), null, Geometry.Parse(
+            context.DrawGeometry(Gradient(shades[6], shades[7], shades[8]), null, Geometry.Parse(
                 "M -62,470 C 148,383 238,206 438,169 C 662,125 735,298 911,245 C 1000,215 1095,131 1184,106 L 1184,680 L -62,680 Z"));
-            context.DrawGeometry(Gradient(0x26334B, 0x4B5378, 0x766391), null, Geometry.Parse(
+            context.DrawGeometry(Gradient(shades[9], shades[10], shades[11]), null, Geometry.Parse(
                 "M -78,514 C 156,476 315,274 519,259 C 682,247 767,345 925,306 C 1013,284 1111,208 1191,180 L 1191,680 L -78,680 Z"));
-            context.DrawGeometry(Gradient(0x19283F, 0x303A5A, 0x4B416C), null, Geometry.Parse(
+            context.DrawGeometry(Gradient(shades[12], shades[13], shades[14]), null, Geometry.Parse(
                 "M -68,590 C 179,554 302,423 515,387 C 708,349 801,443 974,368 C 1059,331 1135,300 1191,273 L 1191,680 L -68,680 Z"));
-            context.DrawGeometry(Gradient(0x111C30, 0x26344C, 0x41385B), null, Geometry.Parse(
+            context.DrawGeometry(Gradient(shades[15], shades[16], shades[17]), null, Geometry.Parse(
                 "M -74,663 C 236,611 346,535 573,503 C 759,477 854,524 1035,444 C 1104,416 1146,399 1200,371 L 1200,680 L -74,680 Z"));
             var glint = new Pen(new SolidColorBrush(Color.FromArgb(57, 226, 218, 253)), 1.6);
             context.DrawGeometry(null, glint, Geometry.Parse(
@@ -208,6 +273,16 @@ public sealed class MonitorScene3D : ContentControl
     public static readonly DependencyProperty AngleProperty = DependencyProperty.Register(
         nameof(Angle), typeof(double), typeof(MonitorScene3D),
         new PropertyMetadata(-12d, (target, _) => ((MonitorScene3D)target).UpdateRotation()));
+
+    public static readonly DependencyProperty BackdropProperty = DependencyProperty.Register(
+        nameof(Backdrop), typeof(PreviewBackdrop), typeof(MonitorScene3D),
+        new PropertyMetadata(PreviewBackdrop.Dusk, (target, _) => ((MonitorScene3D)target).UpdateTexture()));
+
+    public PreviewBackdrop Backdrop
+    {
+        get => (PreviewBackdrop)GetValue(BackdropProperty);
+        set => SetValue(BackdropProperty, value);
+    }
 
     private readonly AxisAngleRotation3D rotation = new(new Vector3D(0, 1, 0), -12);
     private readonly GeometryModel3D display;
@@ -299,7 +374,7 @@ public sealed class MonitorScene3D : ContentControl
     private void UpdateTexture()
     {
         if (Design is { } design && IsVisible)
-            display.Material = new EmissiveMaterial(DesktopArt.Texture(design));
+            display.Material = new EmissiveMaterial(DesktopArt.Texture(design, Backdrop));
     }
 
     private void UpdateRotation() => rotation.Angle = Angle;

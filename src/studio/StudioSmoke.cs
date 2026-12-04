@@ -26,11 +26,16 @@ internal static class StudioSmoke
         window.Show();
         await LayoutAsync(window);
 
-        var surface = Descendants(window).OfType<PreviewSurface>().Single(view => view.IsVisible);
+        var surface = Descendants(window).OfType<PreviewSurface>().Single(view => view.IsVisible && !view.Detail);
         Require(surface.ActualWidth > 300 && surface.ActualHeight > 240 &&
                 surface.Design == PreviewCatalog.Default.Design, "editor layout and initial preview binding");
+        var monitorPicker = Descendants(window).OfType<ComboBox>().Single(box => box.IsVisible &&
+            ReferenceEquals(box.SelectedItem, viewModel.SelectedMonitor));
+        Require(Descendants(monitorPicker).OfType<TextBlock>().Any(block => block.Text == viewModel.SelectedMonitor?.Label),
+            "monitor selector displays the monitor label");
         var firstMonitor = viewModel.Monitors[0];
         var secondMonitor = viewModel.Monitors[1];
+        var detail = Descendants(window).OfType<PreviewSurface>().Single(view => view.IsVisible && view.Detail);
         viewModel.Zones[0].Opacity = 0;
         viewModel.Zones[1].Opacity = 45;
         viewModel.Zones[2].Opacity = 100;
@@ -38,9 +43,14 @@ internal static class StudioSmoke
         viewModel.Width = 73;
         viewModel.Radius = 26;
         viewModel.Gap = 13;
-        Require(surface.Design is { Width: 73, Radius: 26, Gap: 13,
+        viewModel.PanelHeight = 68;
+        viewModel.Finish = PreviewFinish.Metallic;
+        viewModel.Backdrop = PreviewBackdrop.Daylight;
+        Require(surface.Backdrop == PreviewBackdrop.Daylight &&
+                surface.Design is { Width: 73, Radius: 26, Gap: 13, Height: 68, Finish: PreviewFinish.Metallic,
                 Left.Opacity: 0, Center.Opacity: 45, Right.Opacity: 100 } &&
-                surface.Design.Center.Color == Color.FromRgb(0x4E, 0xA2, 0xC7), "preview updates from inspector");
+                surface.Design.Center.Color == Color.FromRgb(0x4E, 0xA2, 0xC7) &&
+                detail.Design == surface.Design && detail.Backdrop == surface.Backdrop, "preview updates from inspector");
         viewModel.SelectedMonitor = secondMonitor;
         Require(surface.Design == PreviewCatalog.Default.Design, "independent preview per display");
         viewModel.SelectedMonitor = firstMonitor;
@@ -54,7 +64,11 @@ internal static class StudioSmoke
                 viewModel.Zones[1].Tint == tint.Hex, "editing a tint exits comparison and updates the preview");
         viewModel.ResetCommand.Execute(null);
         Require(surface.Design == PreviewCatalog.Default.Design, "reset to preset");
-        Save(window, captures, "Editor-2D.png");
+        viewModel.ShowShape = true;
+        await SaveAsync(window, captures, "Editor-Daylight.png");
+        viewModel.ShowZones = true;
+        viewModel.Backdrop = PreviewBackdrop.Dusk;
+        await SaveAsync(window, captures, "Editor-2D.png");
 
         viewModel.Use3D = true;
         viewModel.Rotation = 22;
@@ -62,7 +76,7 @@ internal static class StudioSmoke
         var scene = Descendants(window).OfType<MonitorScene3D>().Single(view => view.IsVisible);
         Require(!surface.IsVisible && scene.Design == PreviewCatalog.Default.Design &&
                 scene.Angle == 22 && scene.Content is Viewport3D, "3D model bindings");
-        Save(window, captures, "Editor-3D.png");
+        await SaveAsync(window, captures, "Editor-3D.png");
         viewModel.Use3D = false;
 
         viewModel.NavigateCommand.Execute(StudioPage.Gallery);
@@ -71,7 +85,7 @@ internal static class StudioSmoke
                     .Distinct().Count() == 60 &&
                 Descendants(window).OfType<PreviewSurface>().Any(view => view.Thumbnail && view.IsVisible),
             "unique catalog and gallery visuals");
-        Save(window, captures, "Gallery.png");
+        await SaveAsync(window, captures, "Gallery.png");
         viewModel.Family = "Dock";
         Require(viewModel.Cards.Length == 6, "category filter");
         viewModel.Search = "split";
@@ -90,11 +104,13 @@ internal static class StudioSmoke
         viewModel.Language = StudioLanguage.Uzbek;
         viewModel.Theme = StudioTheme.Light;
         await LayoutAsync(window);
+        var settingPickers = Descendants(window).OfType<ComboBox>().Where(control => control.IsVisible).ToArray();
         Require(viewModel.PageTitle == "Studio sozlamalari" &&
                 window.TryFindResource("StudioPalette") is StudioTheme.Light &&
-                Descendants(window).OfType<ComboBox>().Count(control => control.IsVisible) == 2,
+                settingPickers.Length == 2 && settingPickers.All(box =>
+                    Descendants(box).OfType<TextBlock>().Any(block => block.Text is "Yorug‘" or "O‘zbekcha")),
             "settings, language and theme");
-        Save(window, captures, "Settings-Light-UZ.png");
+        await SaveAsync(window, captures, "Settings-Light-UZ.png");
         viewModel.Theme = StudioTheme.Contrast;
         viewModel.Language = StudioLanguage.English;
         viewModel.NavigateCommand.Execute(StudioPage.Editor);
@@ -104,7 +120,7 @@ internal static class StudioSmoke
         Require(viewModel.PageTitle == "Taskbar editor" && surface.IsVisible &&
                 window.TryFindResource("StudioPalette") is StudioTheme.Contrast,
             "compact high contrast editor");
-        Save(window, captures, "Editor-Compact-Contrast.png");
+        await SaveAsync(window, captures, "Editor-Compact-Contrast.png");
 
         Trace.WriteLine("PASS Studio editor, display drafts, 2D and 3D, preset gallery, comparison and preferences");
     }
@@ -114,11 +130,12 @@ internal static class StudioSmoke
         await window.Dispatcher.InvokeAsync(window.UpdateLayout, DispatcherPriority.Loaded);
     }
 
-    private static void Save(Window window, string? directory, string name)
+    private static async Task SaveAsync(Window window, string? directory, string name)
     {
         if (string.IsNullOrWhiteSpace(directory))
             return;
 
+        await window.Dispatcher.InvokeAsync(window.UpdateLayout, DispatcherPriority.ApplicationIdle);
         Directory.CreateDirectory(directory);
         var root = (FrameworkElement)window.Content;
         var bitmap = new RenderTargetBitmap((int)Math.Ceiling(root.ActualWidth),

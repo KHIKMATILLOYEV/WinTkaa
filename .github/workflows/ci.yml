@@ -86,13 +86,22 @@ jobs:
             "Source: $env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/tree/$env:GITHUB_SHA"
           ) | Set-Content -LiteralPath (Join-Path $studio 'README.txt') -Encoding Ascii
           $env:WINTKAA_STUDIO_CAPTURE_DIR = ''
-          $process = Start-Process -FilePath (Join-Path $studio 'WinTkaa.exe') -ArgumentList '--smoke-test' -PassThru -RedirectStandardError .\out\studio-preview-smoke.log
-          if (-not $process.WaitForExit(45000)) {
-            if (-not $process.HasExited) { $process.Kill() }
-            throw 'Standalone Studio smoke timed out.'
+          $start = [Diagnostics.ProcessStartInfo]::new((Join-Path $studio 'WinTkaa.exe'), '--smoke-test')
+          $start.UseShellExecute = $false
+          $start.CreateNoWindow = $true
+          $start.RedirectStandardError = $true
+          $process = [Diagnostics.Process]::Start($start)
+          try {
+            $diagnostics = $process.StandardError.ReadToEndAsync()
+            if (-not $process.WaitForExit(45000)) {
+              if (-not $process.HasExited) { $process.Kill() }
+              throw 'Standalone Studio smoke timed out.'
+            }
+            $log = $diagnostics.GetAwaiter().GetResult()
+            if ($log) { Write-Host $log.TrimEnd() }
+            if ($process.ExitCode -ne 0) { throw "Standalone Studio smoke failed ($($process.ExitCode))." }
           }
-          Get-Content -LiteralPath .\out\studio-preview-smoke.log
-          if ($process.ExitCode -ne 0) { throw "Standalone Studio smoke failed ($($process.ExitCode))." }
+          finally { $process.Dispose() }
       - name: Upload Windows x64 standalone Studio preview
         if: matrix.configuration == 'Release'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

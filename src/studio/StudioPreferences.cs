@@ -12,6 +12,7 @@ internal sealed record StudioPreferences
     public StudioTheme Theme { get; init; } = System.Windows.SystemParameters.HighContrast
         ? StudioTheme.Contrast : StudioTheme.Dark;
     public bool Use3D { get; init; }
+    public PreviewBackdrop Backdrop { get; init; }
     public string[] Favorites { get; init; } = [];
 
     private static string FilePath => Path.Combine(
@@ -23,8 +24,8 @@ internal sealed record StudioPreferences
         try
         {
             var settings = JsonSerializer.Deserialize<StudioPreferences>(File.ReadAllText(FilePath));
-            return settings is not null && Enum.IsDefined(settings.Language) && Enum.IsDefined(settings.Theme)
-                ? settings : new StudioPreferences();
+            return settings is not null && Enum.IsDefined(settings.Language) && Enum.IsDefined(settings.Theme) &&
+                Enum.IsDefined(settings.Backdrop) ? settings : new StudioPreferences();
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException)
         {

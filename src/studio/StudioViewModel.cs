@@ -147,7 +147,9 @@ internal sealed class StudioViewModel : ObservableObject
     private StudioLanguage language;
     private StudioTheme theme;
     private bool use3D;
+    private PreviewBackdrop backdrop;
     private bool compare;
+    private bool showShape;
     private bool connecting;
     private double rotation = -12;
     private StudioMonitor[] monitors = [];
@@ -168,6 +170,7 @@ internal sealed class StudioViewModel : ObservableObject
         language = options.Language;
         theme = options.Theme;
         use3D = options.Use3D;
+        backdrop = options.Backdrop;
         favorites = new HashSet<string>(options.Favorites ?? [], StringComparer.Ordinal);
         text = new StudioText(language);
         Zones =
@@ -283,6 +286,15 @@ internal sealed class StudioViewModel : ObservableObject
 
     public bool Use2D { get => !use3D; set => Use3D = !value; }
     public double Rotation { get => rotation; set => SetProperty(ref rotation, value); }
+    public PreviewBackdrop Backdrop
+    {
+        get => backdrop;
+        set { if (SetProperty(ref backdrop, value)) SavePreferences(); }
+    }
+    public StudioChoice<PreviewBackdrop>[] Backdrops => Enum.GetValues<PreviewBackdrop>()
+        .Select(value => new StudioChoice<PreviewBackdrop>(value, text[value + "Backdrop"])).ToArray();
+    public StudioChoice<PreviewFinish>[] Materials => Enum.GetValues<PreviewFinish>()
+        .Select(value => new StudioChoice<PreviewFinish>(value, text[value.ToString()])).ToArray();
     public StudioChoice<StudioLanguage>[] Languages { get; } =
     [
         new(StudioLanguage.Russian, "Русский"),
@@ -314,6 +326,14 @@ internal sealed class StudioViewModel : ObservableObject
         set { if (SetProperty(ref favoritesOnly, value)) RefreshCards(); }
     }
 
+    public bool ShowShape
+    {
+        get => showShape;
+        set { if (SetProperty(ref showShape, value)) OnPropertyChanged(nameof(ShowZones)); }
+    }
+
+    public bool ShowZones { get => !showShape; set => ShowShape = !value; }
+
     public bool Compare
     {
         get => compare;
@@ -324,6 +344,8 @@ internal sealed class StudioViewModel : ObservableObject
     public double Width { get => design.Width; set => UpdateDesign(design with { Width = value }); }
     public double Radius { get => design.Radius; set => UpdateDesign(design with { Radius = value }); }
     public double Gap { get => design.Gap; set => UpdateDesign(design with { Gap = value }); }
+    public double PanelHeight { get => design.Height; set => UpdateDesign(design with { Height = value }); }
+    public PreviewFinish Finish { get => design.Finish; set => UpdateDesign(design with { Finish = value }); }
 
     public async Task RefreshAsync()
     {
@@ -393,13 +415,18 @@ internal sealed class StudioViewModel : ObservableObject
     private void UpdateDesign(PreviewDesign value)
     {
         Compare = false;
+        var previous = design;
         design = value;
         if (selectedMonitor is not null)
             drafts[selectedMonitor.Id] = new MonitorDraft(preset, design);
+        if (previous == value)
+            return;
         OnPropertyChanged(nameof(SceneDesign));
-        OnPropertyChanged(nameof(Width));
-        OnPropertyChanged(nameof(Radius));
-        OnPropertyChanged(nameof(Gap));
+        if (previous.Width != value.Width) OnPropertyChanged(nameof(Width));
+        if (previous.Radius != value.Radius) OnPropertyChanged(nameof(Radius));
+        if (previous.Gap != value.Gap) OnPropertyChanged(nameof(Gap));
+        if (previous.Height != value.Height) OnPropertyChanged(nameof(PanelHeight));
+        if (previous.Finish != value.Finish) OnPropertyChanged(nameof(Finish));
     }
 
     private void RefreshLocalizedLabels()
@@ -409,6 +436,10 @@ internal sealed class StudioViewModel : ObservableObject
         if (monitors is [{ Id: "local" }])
             SetMonitors([]);
         OnPropertyChanged(nameof(Text));
+        OnPropertyChanged(nameof(Backdrops));
+        OnPropertyChanged(nameof(Backdrop));
+        OnPropertyChanged(nameof(Materials));
+        OnPropertyChanged(nameof(Finish));
         OnPropertyChanged(nameof(Themes));
         OnPropertyChanged(nameof(Families));
         OnPropertyChanged(nameof(Theme));
@@ -436,7 +467,7 @@ internal sealed class StudioViewModel : ObservableObject
     private void SavePreferences()
     {
         if (savePreferences)
-            new StudioPreferences { Language = language, Theme = theme, Use3D = use3D, Favorites = [.. favorites] }.Save();
+            new StudioPreferences { Language = language, Theme = theme, Use3D = use3D, Backdrop = backdrop, Favorites = [.. favorites] }.Save();
     }
 
     private static void WriteEvent(string name, string? errorCode = null, string? cause = null) =>

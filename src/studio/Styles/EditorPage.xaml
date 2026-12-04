@@ -39,24 +39,45 @@
                                 <RowDefinition Height="Auto" />
                                 <RowDefinition Height="*" />
                                 <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
                             </Grid.RowDefinitions>
 
-                            <DockPanel Margin="13,12,13,0" LastChildFill="False">
-                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                    <ComboBox ItemsSource="{Binding Monitors}" DisplayMemberPath="Label"
-                                              SelectedItem="{Binding SelectedMonitor}" MinWidth="170" MaxWidth="290"
-                                              AutomationProperties.Name="{Binding Text[Monitor]}" />
-                                    <Button Command="{Binding RefreshCommand}" Content="↻" FontSize="17" Padding="0" Width="35"
-                                            Margin="6,0,0,0" ToolTip="{Binding Text[Retry]}"
+                            <Grid Margin="13,12,13,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <DockPanel MaxWidth="333" HorizontalAlignment="Stretch" Margin="0,0,9,0">
+                                    <Button DockPanel.Dock="Right" Command="{Binding RefreshCommand}" Content="↻" FontSize="17"
+                                            Padding="0" Width="35" Margin="6,0,0,0" ToolTip="{Binding Text[Retry]}"
                                             AutomationProperties.Name="{Binding Text[Retry]}" />
-                                </StackPanel>
-                            </DockPanel>
+                                    <ComboBox ItemsSource="{Binding Monitors}" DisplayMemberPath="Label"
+                                              SelectedItem="{Binding SelectedMonitor}" MinWidth="140"
+                                              AutomationProperties.Name="{Binding Text[Monitor]}" />
+                                </DockPanel>
+                                <ComboBox Grid.Column="1" ItemsSource="{Binding Backdrops}" DisplayMemberPath="Label"
+                                          SelectedValuePath="Value" SelectedValue="{Binding Backdrop}"
+                                          MinWidth="105" MaxWidth="160" ToolTip="{Binding Text[Backdrop]}"
+                                          AutomationProperties.Name="{Binding Text[Backdrop]}" />
+                            </Grid>
 
-                            <local:PreviewSurface Grid.Row="1" Design="{Binding SceneDesign}" Margin="12,14,12,14"
-                                                  Visibility="{Binding Use2D, Converter={StaticResource Visible}}" />
-                            <local:MonitorScene3D Grid.Row="1" Design="{Binding SceneDesign}" Angle="{Binding Rotation, Mode=TwoWay}" Margin="7"
+                            <local:PreviewSurface Grid.Row="1" Design="{Binding SceneDesign}" Backdrop="{Binding Backdrop}"
+                                                  Margin="12,14,12,14" Visibility="{Binding Use2D, Converter={StaticResource Visible}}" />
+                            <local:MonitorScene3D Grid.Row="1" Design="{Binding SceneDesign}" Backdrop="{Binding Backdrop}"
+                                                  Angle="{Binding Rotation, Mode=TwoWay}" Margin="7"
                                                   Visibility="{Binding Use3D, Converter={StaticResource Visible}}" />
-                            <TextBlock Grid.Row="2" Text="{Binding Text[Before]}" Style="{StaticResource SectionLabel}"
+                            <Grid Grid.Row="2" Margin="12,0,12,9"
+                                  Visibility="{Binding Use2D, Converter={StaticResource Visible}}">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="53" />
+                                </Grid.RowDefinitions>
+                                <TextBlock Text="{Binding Text[Detail]}" Style="{StaticResource SectionLabel}"
+                                           Margin="0,0,0,3" HorizontalAlignment="Center" />
+                                <local:PreviewSurface Grid.Row="1" Design="{Binding SceneDesign}" Backdrop="{Binding Backdrop}"
+                                                      Detail="True" />
+                            </Grid>
+                            <TextBlock Grid.Row="3" Text="{Binding Text[Before]}" Style="{StaticResource SectionLabel}"
                                        Margin="12,0,12,10" HorizontalAlignment="Center"
                                        Visibility="{Binding Compare, Converter={StaticResource Visible}}" />
                         </Grid>
@@ -88,9 +109,8 @@
                     </Grid.RowDefinitions>
                     <TextBlock Text="{Binding Text[Inspector]}" FontSize="17" FontWeight="SemiBold"
                                AutomationProperties.HeadingLevel="Level2" Margin="16,16,16,12" />
-                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
-                                  Padding="15,0,15,4">
-                        <StackPanel>
+                    <DockPanel Grid.Row="1" Margin="15,0,15,0">
+                        <StackPanel DockPanel.Dock="Top">
                             <Border Background="{DynamicResource RaisedBrush}" BorderBrush="{DynamicResource OutlineBrush}"
                                     BorderThickness="1" CornerRadius="9" Padding="11,9" Margin="0,0,0,15">
                                 <StackPanel>
@@ -99,94 +119,119 @@
                                     <TextBlock Text="{Binding PresetFamily}" Style="{StaticResource MutedText}" FontSize="12" Margin="0,2,0,0" />
                                 </StackPanel>
                             </Border>
-                            <TextBlock Text="{Binding Text[Geometry]}" AutomationProperties.HeadingLevel="Level3"
-                                       Style="{StaticResource SectionLabel}" Margin="0,0,0,7" />
-                            <DockPanel>
-                                <TextBlock Text="{Binding Width, StringFormat={}{0:0}%}" DockPanel.Dock="Right"
-                                           Foreground="{DynamicResource AccentBrush}" />
-                                <TextBlock Text="{Binding Text[Width]}" />
-                            </DockPanel>
-                            <Slider Minimum="64" Maximum="100" Value="{Binding Width}" Margin="0,0,0,5"
-                                    AutomationProperties.Name="{Binding Text[Width]}" />
-                            <DockPanel>
-                                <TextBlock Text="{Binding Radius, StringFormat={}{0:0} px}" DockPanel.Dock="Right"
-                                           Foreground="{DynamicResource AccentBrush}" />
-                                <TextBlock Text="{Binding Text[Radius]}" />
-                            </DockPanel>
-                            <Slider Minimum="0" Maximum="32" Value="{Binding Radius}" Margin="0,0,0,5"
-                                    AutomationProperties.Name="{Binding Text[Radius]}" />
-                            <DockPanel>
-                                <TextBlock Text="{Binding Gap, StringFormat={}{0:0} px}" DockPanel.Dock="Right"
-                                           Foreground="{DynamicResource AccentBrush}" />
-                                <TextBlock Text="{Binding Text[Gap]}" />
-                            </DockPanel>
-                            <Slider Minimum="0" Maximum="18" Value="{Binding Gap}" Margin="0,0,0,12"
-                                    AutomationProperties.Name="{Binding Text[Gap]}" />
-                            <TextBlock Text="{Binding Text[Zones]}" AutomationProperties.HeadingLevel="Level3"
-                                       Style="{StaticResource SectionLabel}" Margin="0,0,0,9" />
-                            <ItemsControl ItemsSource="{Binding Zones}">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <Border BorderBrush="{DynamicResource OutlineBrush}" BorderThickness="1"
-                                                CornerRadius="9" Padding="9,8" Margin="0,0,0,8">
-                                            <Grid>
-                                                <Grid.RowDefinitions>
-                                                    <RowDefinition Height="Auto" />
-                                                    <RowDefinition Height="Auto" />
-                                                </Grid.RowDefinitions>
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="*" />
-                                                    <ColumnDefinition Width="Auto" />
-                                                </Grid.ColumnDefinitions>
-                                                <TextBlock Text="{Binding Label}" FontWeight="SemiBold" VerticalAlignment="Center" />
-                                                <StackPanel Grid.Column="1" Orientation="Horizontal">
-                                                    <ToggleButton x:Name="TintPicker" Width="27" Height="27" MinHeight="27" Padding="4"
-                                                                  Margin="0,0,5,0" IsChecked="{Binding IsTintPickerOpen}"
-                                                                  AutomationProperties.Name="{Binding DataContext.Text[Tint], RelativeSource={RelativeSource AncestorType=Window}}">
-                                                        <Border Width="15" Height="15" CornerRadius="3" Background="{Binding Swatch}" />
-                                                    </ToggleButton>
-                                                    <Popup PlacementTarget="{Binding ElementName=TintPicker}" Placement="Bottom"
-                                                           StaysOpen="False" AllowsTransparency="True" IsOpen="{Binding IsTintPickerOpen, Mode=TwoWay}">
-                                                        <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource OutlineBrush}"
-                                                                BorderThickness="1" Padding="7" CornerRadius="10" Margin="0,4,0,0">
-                                                            <ItemsControl ItemsSource="{Binding TintChoices}">
-                                                                <ItemsControl.ItemsPanel>
-                                                                    <ItemsPanelTemplate><UniformGrid Columns="4" /></ItemsPanelTemplate>
-                                                                </ItemsControl.ItemsPanel>
-                                                                <ItemsControl.ItemTemplate>
-                                                                    <DataTemplate>
-                                                                        <Button Width="34" Height="34" Margin="2" Padding="4" ToolTip="{Binding Hex}"
-                                                                                Command="{Binding DataContext.SelectTintCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                                                                                CommandParameter="{Binding}" AutomationProperties.Name="{Binding Hex}">
-                                                                            <Border Width="22" Height="22" Background="{Binding Swatch}" CornerRadius="4" />
-                                                                        </Button>
-                                                                    </DataTemplate>
-                                                                </ItemsControl.ItemTemplate>
-                                                            </ItemsControl>
-                                                        </Border>
-                                                    </Popup>
-                                                    <TextBox Text="{Binding Tint, ValidatesOnExceptions=True}" MinHeight="27" Width="73" FontSize="11"
-                                                             MaxLength="7" ToolTip="#RRGGBB"
-                                                             AutomationProperties.Name="{Binding DataContext.Text[Tint], RelativeSource={RelativeSource AncestorType=Window}}" />
-                                                </StackPanel>
-                                                <Slider Grid.Row="1" Value="{Binding Opacity}" Minimum="0" Maximum="100" Margin="0,4,7,0">
-                                                    <AutomationProperties.Name>
-                                                        <MultiBinding StringFormat="{}{0} · {1}">
-                                                            <Binding Path="Label" />
-                                                            <Binding Path="DataContext.Text[Opacity]" RelativeSource="{RelativeSource AncestorType=Window}" />
-                                                        </MultiBinding>
-                                                    </AutomationProperties.Name>
-                                                </Slider>
-                                                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Opacity, StringFormat={}{0:0}%}"
-                                                           Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Right"
-                                                           VerticalAlignment="Center" Margin="0,4,1,0" />
-                                            </Grid>
-                                        </Border>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
+                            <UniformGrid Columns="2" Margin="0,0,0,11">
+                                <ToggleButton Content="{Binding Text[ZonesTab]}" IsChecked="{Binding ShowZones}" Margin="0,0,3,0" />
+                                <ToggleButton Content="{Binding Text[ShapeTab]}" IsChecked="{Binding ShowShape}" Margin="3,0,0,0" />
+                            </UniformGrid>
                         </StackPanel>
-                    </ScrollViewer>
+                        <Grid>
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                                          Visibility="{Binding ShowZones, Converter={StaticResource Visible}}">
+                                <StackPanel>
+                                    <ItemsControl ItemsSource="{Binding Zones}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border BorderBrush="{DynamicResource OutlineBrush}" BorderThickness="1"
+                                                        CornerRadius="9" Padding="9,8" Margin="0,0,0,8">
+                                                    <Grid>
+                                                        <Grid.RowDefinitions>
+                                                            <RowDefinition Height="Auto" />
+                                                            <RowDefinition Height="Auto" />
+                                                        </Grid.RowDefinitions>
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="*" />
+                                                            <ColumnDefinition Width="Auto" />
+                                                        </Grid.ColumnDefinitions>
+                                                        <TextBlock Text="{Binding Label}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                                        <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                                            <ToggleButton x:Name="TintPicker" Width="27" Height="27" MinHeight="27" Padding="4"
+                                                                          Margin="0,0,5,0" IsChecked="{Binding IsTintPickerOpen}"
+                                                                          AutomationProperties.Name="{Binding DataContext.Text[Tint], RelativeSource={RelativeSource AncestorType=Window}}">
+                                                                <Border Width="15" Height="15" CornerRadius="3" Background="{Binding Swatch}" />
+                                                            </ToggleButton>
+                                                            <Popup PlacementTarget="{Binding ElementName=TintPicker}" Placement="Bottom"
+                                                                   StaysOpen="False" AllowsTransparency="True" IsOpen="{Binding IsTintPickerOpen, Mode=TwoWay}">
+                                                                <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource OutlineBrush}"
+                                                                        BorderThickness="1" Padding="7" CornerRadius="10" Margin="0,4,0,0">
+                                                                    <ItemsControl ItemsSource="{Binding TintChoices}">
+                                                                        <ItemsControl.ItemsPanel>
+                                                                            <ItemsPanelTemplate><UniformGrid Columns="4" /></ItemsPanelTemplate>
+                                                                        </ItemsControl.ItemsPanel>
+                                                                        <ItemsControl.ItemTemplate>
+                                                                            <DataTemplate>
+                                                                                <Button Width="34" Height="34" Margin="2" Padding="4" ToolTip="{Binding Hex}"
+                                                                                        Command="{Binding DataContext.SelectTintCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                                                        CommandParameter="{Binding}" AutomationProperties.Name="{Binding Hex}">
+                                                                                    <Border Width="22" Height="22" Background="{Binding Swatch}" CornerRadius="4" />
+                                                                                </Button>
+                                                                            </DataTemplate>
+                                                                        </ItemsControl.ItemTemplate>
+                                                                    </ItemsControl>
+                                                                </Border>
+                                                            </Popup>
+                                                            <TextBox Text="{Binding Tint, ValidatesOnExceptions=True}" MinHeight="27" Width="84" FontSize="11"
+                                                                     MaxLength="7" Padding="6,3" FontFamily="Consolas" ToolTip="#RRGGBB"
+                                                                     AutomationProperties.Name="{Binding DataContext.Text[Tint], RelativeSource={RelativeSource AncestorType=Window}}" />
+                                                        </StackPanel>
+                                                        <Slider Grid.Row="1" Grid.ColumnSpan="2" Value="{Binding Opacity}" Minimum="0" Maximum="100" Margin="0,4,46,0">
+                                                            <AutomationProperties.Name>
+                                                                <MultiBinding StringFormat="{}{0} · {1}">
+                                                                    <Binding Path="Label" />
+                                                                    <Binding Path="DataContext.Text[Opacity]" RelativeSource="{RelativeSource AncestorType=Window}" />
+                                                                </MultiBinding>
+                                                            </AutomationProperties.Name>
+                                                        </Slider>
+                                                        <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Opacity, StringFormat={}{0:0}%}"
+                                                                   Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Right"
+                                                                   VerticalAlignment="Center" Margin="0,4,1,0" />
+                                                    </Grid>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </ScrollViewer>
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                                          Visibility="{Binding ShowShape, Converter={StaticResource Visible}}">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Text[Material]}" Style="{StaticResource SectionLabel}" Margin="0,0,0,6" />
+                                    <ComboBox ItemsSource="{Binding Materials}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                                              SelectedValue="{Binding Finish}" AutomationProperties.Name="{Binding Text[Material]}"
+                                              Margin="0,0,0,14" />
+                                    <TextBlock Text="{Binding Text[Geometry]}" AutomationProperties.HeadingLevel="Level3"
+                                               Style="{StaticResource SectionLabel}" Margin="0,0,0,7" />
+                                    <DockPanel>
+                                        <TextBlock Text="{Binding Width, StringFormat={}{0:0}%}" DockPanel.Dock="Right"
+                                                   Foreground="{DynamicResource AccentBrush}" />
+                                        <TextBlock Text="{Binding Text[Width]}" />
+                                    </DockPanel>
+                                    <Slider Minimum="64" Maximum="100" Value="{Binding Width}" Margin="0,0,0,5"
+                                            AutomationProperties.Name="{Binding Text[Width]}" />
+                                    <DockPanel>
+                                        <TextBlock Text="{Binding PanelHeight, StringFormat={}{0:0} px}" DockPanel.Dock="Right"
+                                                   Foreground="{DynamicResource AccentBrush}" />
+                                        <TextBlock Text="{Binding Text[PanelHeight]}" />
+                                    </DockPanel>
+                                    <Slider Minimum="40" Maximum="76" Value="{Binding PanelHeight}" Margin="0,0,0,5"
+                                            AutomationProperties.Name="{Binding Text[PanelHeight]}" />
+                                    <DockPanel>
+                                        <TextBlock Text="{Binding Radius, StringFormat={}{0:0} px}" DockPanel.Dock="Right"
+                                                   Foreground="{DynamicResource AccentBrush}" />
+                                        <TextBlock Text="{Binding Text[Radius]}" />
+                                    </DockPanel>
+                                    <Slider Minimum="0" Maximum="32" Value="{Binding Radius}" Margin="0,0,0,5"
+                                            AutomationProperties.Name="{Binding Text[Radius]}" />
+                                    <DockPanel>
+                                        <TextBlock Text="{Binding Gap, StringFormat={}{0:0} px}" DockPanel.Dock="Right"
+                                                   Foreground="{DynamicResource AccentBrush}" />
+                                        <TextBlock Text="{Binding Text[Gap]}" />
+                                    </DockPanel>
+                                    <Slider Minimum="0" Maximum="18" Value="{Binding Gap}" Margin="0,0,0,12"
+                                            AutomationProperties.Name="{Binding Text[Gap]}" />
+                                </StackPanel>
+                            </ScrollViewer>
+                        </Grid>
+                    </DockPanel>
                     <Button Grid.Row="2" Content="{Binding Text[Reset]}" Command="{Binding ResetCommand}" Margin="15,10,15,14" />
                 </Grid>
             </Border>

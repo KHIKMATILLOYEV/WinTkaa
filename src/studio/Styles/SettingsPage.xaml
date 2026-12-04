@@ -2,7 +2,7 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <DataTemplate x:Key="SettingsPage">
         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-            <Border Style="{StaticResource Panel}" Padding="18" MaxWidth="670" HorizontalAlignment="Left">
+            <Border Style="{StaticResource Panel}" Padding="18" MaxWidth="670" HorizontalAlignment="Left" VerticalAlignment="Top">
                 <StackPanel>
                     <Grid Margin="0,0,0,16">
                         <Grid.ColumnDefinitions>
