@@ -6,6 +6,7 @@
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
             <Border Style="{StaticResource Panel}" Padding="13,11" Margin="0,0,0,14">
                 <Grid>
@@ -36,32 +37,43 @@
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
-                            <Border Style="{StaticResource Panel}" Margin="0,0,12,12" Width="235" Padding="9">
-                                <Grid>
-                                    <Grid.RowDefinitions>
-                                        <RowDefinition Height="Auto" />
-                                        <RowDefinition Height="Auto" />
-                                    </Grid.RowDefinitions>
-                                    <Button Command="{Binding DataContext.OpenPresetCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                            CommandParameter="{Binding}" Padding="0" Background="Transparent" BorderBrush="Transparent"
-                                            ToolTip="{Binding DataContext.Text[OpenPreset], RelativeSource={RelativeSource AncestorType=Window}}"
-                                            AutomationProperties.Name="{Binding Name}" HorizontalContentAlignment="Stretch">
-                                        <local:PreviewSurface Height="110" Design="{Binding Design}" Thumbnail="True" />
-                                    </Button>
-                                    <DockPanel Grid.Row="1" Margin="4,7,1,1">
-                                        <Button DockPanel.Dock="Right" Content="{Binding Star}" FontSize="18" Width="32" MinHeight="31"
-                                                Padding="0" Foreground="{DynamicResource AccentBrush}"
-                                                Command="{Binding DataContext.ToggleFavoriteCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                CommandParameter="{Binding}"
-                                                ToolTip="{Binding DataContext.Text[FavoritePreset], RelativeSource={RelativeSource AncestorType=Window}}"
-                                                AutomationProperties.Name="{Binding DataContext.Text[FavoritePreset], RelativeSource={RelativeSource AncestorType=Window}}" />
-                                        <StackPanel VerticalAlignment="Center" Margin="0,0,4,0">
-                                            <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                                            <TextBlock Text="{Binding Category}" FontSize="12" Style="{StaticResource MutedText}" Margin="0,3,0,0" />
-                                        </StackPanel>
-                                    </DockPanel>
-                                </Grid>
-                            </Border>
+                            <Grid Margin="0,0,12,12" Width="248">
+                                <Button Command="{Binding DataContext.OpenPresetCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                        CommandParameter="{Binding}" Padding="10,9,10,11" Background="{DynamicResource SurfaceBrush}"
+                                        ToolTip="{Binding DataContext.Text[OpenPreset], RelativeSource={RelativeSource AncestorType=Window}}"
+                                        AutomationProperties.Name="{Binding Name}" HorizontalContentAlignment="Stretch"
+                                        VerticalContentAlignment="Top" FontWeight="Normal">
+                                    <Button.Style>
+                                        <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsCurrent}" Value="True">
+                                                    <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
+                                    <StackPanel>
+                                        <local:PreviewSurface Height="123" Design="{Binding Design}" Thumbnail="True" />
+                                        <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold"
+                                                   Margin="1,10,39,0" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding Category}" FontSize="12" Style="{StaticResource MutedText}"
+                                                   Margin="1,4,39,0" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                </Button>
+                                <Button Content="{Binding Star}" FontSize="18" Width="34" MinHeight="34"
+                                        Margin="0,0,10,10" VerticalAlignment="Bottom" HorizontalAlignment="Right"
+                                        Padding="0" Foreground="{DynamicResource AccentBrush}"
+                                        Command="{Binding DataContext.ToggleFavoriteCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                        CommandParameter="{Binding}"
+                                        ToolTip="{Binding DataContext.Text[FavoritePreset], RelativeSource={RelativeSource AncestorType=Window}}">
+                                    <AutomationProperties.Name>
+                                        <MultiBinding StringFormat="{}{0} · {1}">
+                                            <Binding Path="DataContext.Text[FavoritePreset]" RelativeSource="{RelativeSource AncestorType=Window}" />
+                                            <Binding Path="Name" />
+                                        </MultiBinding>
+                                    </AutomationProperties.Name>
+                                </Button>
+                            </Grid>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
@@ -69,6 +81,7 @@
             <TextBlock Grid.Row="1" Text="{Binding Text[Empty]}" Style="{StaticResource MutedText}"
                        HorizontalAlignment="Center" VerticalAlignment="Center"
                        Visibility="{Binding HasNoCards, Converter={StaticResource Visible}}" />
+            <TextBlock Grid.Row="2" Style="{StaticResource MutedText}" Text="{Binding GalleryCount}" Margin="0,7,0,0" />
         </Grid>
     </DataTemplate>
 </ResourceDictionary>

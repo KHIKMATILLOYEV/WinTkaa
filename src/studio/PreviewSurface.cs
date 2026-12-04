@@ -2,6 +2,7 @@
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Media3D;
 
@@ -93,8 +94,8 @@ internal static class DesktopArt
         double useGap = design.Gap * (thumbnail ? 1.3 : 1.8);
         double middle = panelWidth * 0.46 - useGap;
         double side = (panelWidth - middle - 2 * useGap) / 2;
-        double panelHeight = thumbnail ? 62 : 56;
-        double bottom = design.Width >= 99 && design.Radius < 3 ? 0 : 16;
+        double panelHeight = thumbnail ? 118 : 56;
+        double bottom = thumbnail ? 122 : design.Width >= 99 && design.Radius < 3 ? 0 : 16;
         double y = Height - bottom - panelHeight;
 
         var left = new Rect(leftEdge, y, side, panelHeight);
@@ -119,7 +120,9 @@ internal static class DesktopArt
         for (int index = 0; index < AppColors.Length; index++)
         {
             double x = center.Left + center.Width / 2 + (index - 2) * 37;
-            context.DrawRoundedRectangle(AppColors[index], null, new Rect(x - 11, cy - 13, 22, 22), 6, 6);
+            double iconSize = thumbnail ? 30 : 22;
+            context.DrawRoundedRectangle(AppColors[index], null,
+                new Rect(x - iconSize / 2, cy - iconSize / 2 - 2, iconSize, iconSize), 6, 6);
             context.DrawEllipse(Dark, null, new Point(x, cy - 2), 3, 3);
             if (index == 2)
                 context.DrawRoundedRectangle(centerInk, null, new Rect(x - 5, cy + 14, 10, 2), 1, 1);
@@ -208,6 +211,8 @@ public sealed class MonitorScene3D : ContentControl
 
     private readonly AxisAngleRotation3D rotation = new(new Vector3D(0, 1, 0), -12);
     private readonly GeometryModel3D display;
+    private Point dragOrigin;
+    private double dragAngle;
 
     public MonitorScene3D()
     {
@@ -238,6 +243,7 @@ public sealed class MonitorScene3D : ContentControl
         HorizontalContentAlignment = HorizontalAlignment.Stretch;
         VerticalContentAlignment = VerticalAlignment.Stretch;
         IsVisibleChanged += (_, _) => UpdateTexture();
+        Cursor = Cursors.Hand;
     }
 
     public PreviewDesign? Design
@@ -250,6 +256,44 @@ public sealed class MonitorScene3D : ContentControl
     {
         get => (double)GetValue(AngleProperty);
         set => SetValue(AngleProperty, value);
+    }
+
+    protected override void OnMouseLeftButtonDown(MouseButtonEventArgs args)
+    {
+        base.OnMouseLeftButtonDown(args);
+        if (CaptureMouse())
+        {
+            dragOrigin = args.GetPosition(this);
+            dragAngle = Angle;
+            Cursor = Cursors.SizeWE;
+            args.Handled = true;
+        }
+    }
+
+    protected override void OnMouseMove(MouseEventArgs args)
+    {
+        base.OnMouseMove(args);
+        if (IsMouseCaptured && args.LeftButton == MouseButtonState.Pressed)
+        {
+            double offset = args.GetPosition(this).X - dragOrigin.X;
+            SetCurrentValue(AngleProperty, Math.Clamp(Math.Round(dragAngle + offset * 0.24), -40, 40));
+        }
+    }
+
+    protected override void OnMouseLeftButtonUp(MouseButtonEventArgs args)
+    {
+        base.OnMouseLeftButtonUp(args);
+        if (IsMouseCaptured)
+        {
+            ReleaseMouseCapture();
+            args.Handled = true;
+        }
+    }
+
+    protected override void OnLostMouseCapture(MouseEventArgs args)
+    {
+        base.OnLostMouseCapture(args);
+        Cursor = Cursors.Hand;
     }
 
     private void UpdateTexture()

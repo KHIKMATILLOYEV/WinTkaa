@@ -13,15 +13,43 @@ public enum StudioPage { Editor, Gallery, Settings }
 
 internal sealed record StudioMonitor(string Id, string Label);
 internal sealed record StudioChoice<T>(T Value, string Label);
-internal sealed record PresetCard(StudioPreset Preset, string Category, bool IsFavorite)
+internal sealed class PresetCard(StudioPreset preset, string category, bool favorite, bool current)
+    : ObservableObject
 {
-    public string Name => Preset.Name;
-    public PreviewDesign Design => Preset.Design;
-    public string Star => IsFavorite ? "★" : "☆";
+    private bool isFavorite = favorite;
+    private bool isCurrent = current;
+
+    public StudioPreset Preset => preset;
+    public string Category => category;
+    public string Name => preset.Name;
+    public PreviewDesign Design => preset.Design;
+    public string Star => isFavorite ? "★" : "☆";
+
+    public bool IsFavorite
+    {
+        get => isFavorite;
+        set
+        {
+            if (SetProperty(ref isFavorite, value))
+                OnPropertyChanged(nameof(Star));
+        }
+    }
+
+    public bool IsCurrent { get => isCurrent; set => SetProperty(ref isCurrent, value); }
 }
+
+internal sealed record TintChoice(string Hex, Brush Swatch);
 
 internal sealed class ZoneEditor : ObservableObject
 {
+    private static readonly TintChoice[] Tints =
+    [
+        Choice(0x202638), Choice(0x37405C), Choice(0x59658A), Choice(0xBEC9DD),
+        Choice(0xECEAF1), Choice(0x3A315C), Choice(0x705DA8), Choice(0xC1ADEF),
+        Choice(0x214556), Choice(0x4D849B), Choice(0x85BECC), Choice(0x467768),
+        Choice(0x77AA94), Choice(0x795062), Choice(0xAC7273), Choice(0xD2A078)
+    ];
+
     private readonly Action changed;
     private ZoneAppearance appearance;
     private string label;
@@ -32,9 +60,22 @@ internal sealed class ZoneEditor : ObservableObject
         label = key;
         this.appearance = appearance;
         this.changed = changed;
+        SelectTintCommand = new RelayCommand<TintChoice>(choice =>
+        {
+            if (choice is not null)
+            {
+                Tint = choice.Hex;
+                IsTintPickerOpen = false;
+            }
+        });
     }
 
+    private bool isTintPickerOpen;
+
     public string Key { get; }
+    public TintChoice[] TintChoices => Tints;
+    public IRelayCommand<TintChoice> SelectTintCommand { get; }
+    public bool IsTintPickerOpen { get => isTintPickerOpen; set => SetProperty(ref isTintPickerOpen, value); }
     public string Label { get => label; set => SetProperty(ref label, value); }
     public ZoneAppearance Appearance
     {
@@ -55,8 +96,12 @@ internal sealed class ZoneEditor : ObservableObject
         get => appearance.Opacity;
         set
         {
-            Appearance = appearance with { Opacity = Math.Clamp(value, 0, 100) };
-            changed();
+            var updated = appearance with { Opacity = Math.Clamp(value, 0, 100) };
+            if (updated != appearance)
+            {
+                Appearance = updated;
+                changed();
+            }
         }
     }
 
@@ -69,12 +114,23 @@ internal sealed class ZoneEditor : ObservableObject
             if (digits.Length != 6 || !int.TryParse(digits, NumberStyles.HexNumber,
                     CultureInfo.InvariantCulture, out int rgb))
                 throw new FormatException("#RRGGBB");
-            Appearance = appearance with { Color = Color.FromRgb((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb) };
-            changed();
+            var updated = appearance with { Color = Color.FromRgb((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb) };
+            if (updated != appearance)
+            {
+                Appearance = updated;
+                changed();
+            }
         }
     }
 
     public Brush Swatch => new SolidColorBrush(appearance.Color);
+
+    private static TintChoice Choice(int rgb)
+    {
+        var swatch = DesktopArt.Brush(rgb);
+        swatch.Freeze();
+        return new TintChoice($"#{rgb:X6}", swatch);
+    }
 }
 
 internal sealed class StudioViewModel : ObservableObject
@@ -133,9 +189,11 @@ internal sealed class StudioViewModel : ObservableObject
         {
             if (card is null)
                 return;
-            if (!favorites.Remove(card.Preset.Id))
+            card.IsFavorite = !favorites.Remove(card.Preset.Id);
+            if (card.IsFavorite)
                 favorites.Add(card.Preset.Id);
-            RefreshCards();
+            if (favoritesOnly)
+                RefreshCards();
             SavePreferences();
         });
         ResetCommand = new RelayCommand(() => LoadDraft(preset, preset.Design));
@@ -153,6 +211,7 @@ internal sealed class StudioViewModel : ObservableObject
     public StudioMonitor[] Monitors { get => monitors; private set => SetProperty(ref monitors, value); }
     public PresetCard[] Cards { get => cards; private set => SetProperty(ref cards, value); }
     public bool HasNoCards => cards.Length == 0;
+    public string GalleryCount => string.Format(CultureInfo.CurrentCulture, text["GalleryCount"], cards.Length);
     public bool Connected { get; private set; }
     public string Status => text[connecting ? "Connecting" : Connected ? "Ready" : "Offline"];
     public string PresetName => preset.Name;
@@ -313,6 +372,8 @@ internal sealed class StudioViewModel : ObservableObject
     private void LoadDraft(StudioPreset source, PreviewDesign value)
     {
         preset = source;
+        foreach (var card in cards)
+            card.IsCurrent = card.Preset.Id == source.Id;
         Compare = false;
         Zones[0].Appearance = value.Left;
         Zones[1].Appearance = value.Center;
@@ -331,6 +392,7 @@ internal sealed class StudioViewModel : ObservableObject
 
     private void UpdateDesign(PreviewDesign value)
     {
+        Compare = false;
         design = value;
         if (selectedMonitor is not null)
             drafts[selectedMonitor.Id] = new MonitorDraft(preset, design);
@@ -365,9 +427,10 @@ internal sealed class StudioViewModel : ObservableObject
                            (!favoritesOnly || favorites.Contains(item.Id)) &&
                            (item.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
                             text[item.Family].Contains(query, StringComparison.CurrentCultureIgnoreCase)))
-            .Select(item => new PresetCard(item, text[item.Family], favorites.Contains(item.Id)))
+            .Select(item => new PresetCard(item, text[item.Family], favorites.Contains(item.Id), item.Id == preset.Id))
             .ToArray();
         OnPropertyChanged(nameof(HasNoCards));
+        OnPropertyChanged(nameof(GalleryCount));
     }
 
     private void SavePreferences()

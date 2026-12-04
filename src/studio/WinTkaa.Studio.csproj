@@ -2,6 +2,8 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <AssemblyName>WinTkaa</AssemblyName>
+    <ApplicationIcon>Assets/WinTkaa.ico</ApplicationIcon>
+    <ApplicationManifest>Studio.manifest</ApplicationManifest>
     <RootNamespace>WinTkaa.Studio</RootNamespace>
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
@@ -9,12 +11,14 @@
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <PlatformTarget>x64</PlatformTarget>
     <SelfContained>false</SelfContained>
+    <SelfContained Condition="'$(StudioStandalone)' == 'true'">true</SelfContained>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
   </PropertyGroup>
   <ItemGroup>
+    <Resource Include="Assets/WinTkaa.ico" />
     <PackageReference Include="CommunityToolkit.Mvvm" Version="[8.4.2]" />
     <ProjectReference Include="../contracts/WinTkaa.Contracts.csproj" />
   </ItemGroup>

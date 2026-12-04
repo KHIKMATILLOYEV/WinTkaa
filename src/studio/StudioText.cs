@@ -40,6 +40,7 @@ internal sealed class StudioText(StudioLanguage language)
         ["Opacity"] = ("Непрозрачность", "Opacity", "Shaffofmaslik"),
         ["Tint"] = ("Оттенок", "Tint", "Rang"),
         ["Reset"] = ("Вернуть пресет", "Reset to preset", "Uslubni tiklash"),
+        ["GalleryCount"] = ("В подборке · {0}", "Presets shown · {0}", "Ko‘rsatilgan uslublar · {0}"),
         ["Search"] = ("Поиск пресета", "Find a preset", "Uslubni qidirish"),
         ["Family"] = ("Категория", "Category", "Toifa"),
         ["All"] = ("Все категории", "All categories", "Barcha toifalar"),

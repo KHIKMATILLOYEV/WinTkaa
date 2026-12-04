@@ -60,11 +60,18 @@ jobs:
           name: WinTkaa-Core-Windows-x64-QA
           path: out/windows-qa/
           if-no-files-found: error
+      - name: Upload Studio captures
+        if: matrix.configuration == 'Release'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: WinTkaa-Studio-Captures
+          path: out/studio-captures/
+          if-no-files-found: error
       - name: Prepare standalone Studio preview
         if: matrix.configuration == 'Release'
         run: |
           $studio = Join-Path $PWD 'out/studio-preview'
-          dotnet publish .\src\studio\WinTkaa.Studio.csproj -c Release -r win-x64 --self-contained true -p:RestoreLockedMode=true -o $studio
+          dotnet publish .\src\studio\WinTkaa.Studio.csproj -c Release -p:StudioStandalone=true -p:RestoreLockedMode=true -o $studio
           if ($LASTEXITCODE -ne 0) { throw "Studio publish failed ($LASTEXITCODE)." }
           Copy-Item -LiteralPath .\out\native\windows-x64\src\core\Release\WinTkaa.Core.exe, .\LICENSE -Destination $studio
           Copy-Item -LiteralPath .\out\native\windows-x64\_deps\nlohmann_json-src\LICENSE.MIT -Destination (Join-Path $studio 'LICENSE.nlohmann-json.txt')
@@ -86,13 +93,6 @@ jobs:
           }
           Get-Content -LiteralPath .\out\studio-preview-smoke.log
           if ($process.ExitCode -ne 0) { throw "Standalone Studio smoke failed ($($process.ExitCode))." }
-      - name: Upload Studio captures
-        if: matrix.configuration == 'Release'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: WinTkaa-Studio-Captures
-          path: out/studio-captures/
-          if-no-files-found: error
       - name: Upload Windows x64 standalone Studio preview
         if: matrix.configuration == 'Release'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

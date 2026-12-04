@@ -4,7 +4,7 @@
         xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
         xmlns:local="clr-namespace:WinTkaa.Studio"
         Title="WinTkaa Studio" Width="1360" Height="850" MinWidth="980" MinHeight="635"
-        FontFamily="Segoe UI" FontSize="13"
+        FontFamily="Segoe UI" FontSize="13" Icon="Assets/WinTkaa.ico"
         WindowStartupLocation="CenterScreen"
         Background="{DynamicResource CanvasBrush}"
         UseLayoutRounding="True" SnapsToDevicePixels="True">
@@ -23,6 +23,15 @@
     </Window.Resources>
 
     <Grid x:Name="StudioRoot" Background="{DynamicResource CanvasBrush}">
+        <Grid.Style>
+            <Style TargetType="Grid">
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding WindowState, RelativeSource={RelativeSource AncestorType=Window}}" Value="Maximized">
+                        <Setter Property="Margin" Value="7" />
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
+        </Grid.Style>
         <Grid.RowDefinitions>
             <RowDefinition Height="56" />
             <RowDefinition Height="*" />

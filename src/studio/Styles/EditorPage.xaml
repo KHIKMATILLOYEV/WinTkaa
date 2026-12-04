@@ -54,7 +54,7 @@
 
                             <local:PreviewSurface Grid.Row="1" Design="{Binding SceneDesign}" Margin="12,14,12,14"
                                                   Visibility="{Binding Use2D, Converter={StaticResource Visible}}" />
-                            <local:MonitorScene3D Grid.Row="1" Design="{Binding SceneDesign}" Angle="{Binding Rotation}" Margin="7"
+                            <local:MonitorScene3D Grid.Row="1" Design="{Binding SceneDesign}" Angle="{Binding Rotation, Mode=TwoWay}" Margin="7"
                                                   Visibility="{Binding Use3D, Converter={StaticResource Visible}}" />
                             <TextBlock Grid.Row="2" Text="{Binding Text[Before]}" Style="{StaticResource SectionLabel}"
                                        Margin="12,0,12,10" HorizontalAlignment="Center"
@@ -140,9 +140,31 @@
                                                 </Grid.ColumnDefinitions>
                                                 <TextBlock Text="{Binding Label}" FontWeight="SemiBold" VerticalAlignment="Center" />
                                                 <StackPanel Grid.Column="1" Orientation="Horizontal">
-                                                    <Border Background="{Binding Swatch}" BorderBrush="{DynamicResource OutlineBrush}"
-                                                            BorderThickness="1" CornerRadius="4" Width="16" Height="16" Margin="0,0,7,0"
-                                                            VerticalAlignment="Center" />
+                                                    <ToggleButton x:Name="TintPicker" Width="27" Height="27" MinHeight="27" Padding="4"
+                                                                  Margin="0,0,5,0" IsChecked="{Binding IsTintPickerOpen}"
+                                                                  AutomationProperties.Name="{Binding DataContext.Text[Tint], RelativeSource={RelativeSource AncestorType=Window}}">
+                                                        <Border Width="15" Height="15" CornerRadius="3" Background="{Binding Swatch}" />
+                                                    </ToggleButton>
+                                                    <Popup PlacementTarget="{Binding ElementName=TintPicker}" Placement="Bottom"
+                                                           StaysOpen="False" AllowsTransparency="True" IsOpen="{Binding IsTintPickerOpen, Mode=TwoWay}">
+                                                        <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource OutlineBrush}"
+                                                                BorderThickness="1" Padding="7" CornerRadius="10" Margin="0,4,0,0">
+                                                            <ItemsControl ItemsSource="{Binding TintChoices}">
+                                                                <ItemsControl.ItemsPanel>
+                                                                    <ItemsPanelTemplate><UniformGrid Columns="4" /></ItemsPanelTemplate>
+                                                                </ItemsControl.ItemsPanel>
+                                                                <ItemsControl.ItemTemplate>
+                                                                    <DataTemplate>
+                                                                        <Button Width="34" Height="34" Margin="2" Padding="4" ToolTip="{Binding Hex}"
+                                                                                Command="{Binding DataContext.SelectTintCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                                                CommandParameter="{Binding}" AutomationProperties.Name="{Binding Hex}">
+                                                                            <Border Width="22" Height="22" Background="{Binding Swatch}" CornerRadius="4" />
+                                                                        </Button>
+                                                                    </DataTemplate>
+                                                                </ItemsControl.ItemTemplate>
+                                                            </ItemsControl>
+                                                        </Border>
+                                                    </Popup>
                                                     <TextBox Text="{Binding Tint, ValidatesOnExceptions=True}" MinHeight="27" Width="73" FontSize="11"
                                                              MaxLength="7" ToolTip="#RRGGBB"
                                                              AutomationProperties.Name="{Binding DataContext.Text[Tint], RelativeSource={RelativeSource AncestorType=Window}}" />

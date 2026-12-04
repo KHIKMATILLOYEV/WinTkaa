@@ -47,8 +47,11 @@ internal static class StudioSmoke
         Require(surface.Design is { Width: 73, Center.Opacity: 45 }, "display draft restored");
         viewModel.Compare = true;
         Require(surface.Design == PreviewCatalog.ReferenceDesign, "reference comparison");
-        viewModel.Compare = false;
-        Require(surface.Design is { Width: 73 }, "exit comparison restores draft");
+        viewModel.Zones[1].IsTintPickerOpen = true;
+        var tint = viewModel.Zones[1].TintChoices[6];
+        viewModel.Zones[1].SelectTintCommand.Execute(tint);
+        Require(!viewModel.Compare && !viewModel.Zones[1].IsTintPickerOpen && surface.Design is { Width: 73 } &&
+                viewModel.Zones[1].Tint == tint.Hex, "editing a tint exits comparison and updates the preview");
         viewModel.ResetCommand.Execute(null);
         Require(surface.Design == PreviewCatalog.Default.Design, "reset to preset");
         Save(window, captures, "Editor-2D.png");
