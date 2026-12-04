@@ -9,7 +9,7 @@ using WinTkaa.Contracts;
 
 namespace WinTkaa.Studio;
 
-internal sealed class StudioViewModel : ObservableObject
+internal sealed partial class StudioViewModel : ObservableObject
 {
     private readonly CoreClient client;
     private readonly CancellationToken lifetime;
@@ -66,6 +66,7 @@ internal sealed class StudioViewModel : ObservableObject
         reduceMotion = options.ReduceMotion;
         favorites = new HashSet<string>(options.Favorites ?? [], StringComparer.Ordinal);
         RestoreDesigns(options);
+        RestoreProfiles(options.WorkspaceProfiles);
         sharedPreview = options.SharedPreview && sharedDraft is not null;
         selectedMonitorId = options.SelectedMonitorId;
         text = new StudioText(language);
@@ -108,6 +109,11 @@ internal sealed class StudioViewModel : ObservableObject
                 CopyPreviewTo(card.Monitor);
         });
         SelectZoneCommand = new RelayCommand<PreviewZone>(FocusZone, _ => !Compare);
+        OpenProfileCommand = new RelayCommand<WorkspaceProfileCard>(card =>
+        {
+            if (card is not null)
+                OpenProfile(card);
+        });
         InspectCommand = new RelayCommand<StudioInspector>(OpenInspector);
         RestoreHistoryCommand = new RelayCommand<HistoryItem>(step =>
         {
@@ -139,7 +145,7 @@ internal sealed class StudioViewModel : ObservableObject
     {
         var draft = PreviewFor(monitor);
         bool selected = monitor.Id == selectedMonitor?.Id;
-        return new MonitorCard(monitor, draft.Preset.Name, draft.Design, selected, !selected && !sharedPreview, AspectFor(monitor));
+        return new MonitorCard(monitor, draft.Preset.Name, draft.Design, selected, !selected && !sharedPreview, AspectFor(monitor, aspect));
     }).ToArray();
     public PresetCard[] Cards { get => cards; private set => SetProperty(ref cards, value); }
     public bool HasNoCards => cards.Length == 0;
@@ -159,10 +165,13 @@ internal sealed class StudioViewModel : ObservableObject
             OnPropertyChanged(nameof(IsEditor));
             OnPropertyChanged(nameof(IsGallery));
             OnPropertyChanged(nameof(IsDisplays));
+            OnPropertyChanged(nameof(IsProfiles));
             OnPropertyChanged(nameof(IsSettings));
             OnPropertyChanged(nameof(PageTitle));
             if (IsDisplays)
                 OnPropertyChanged(nameof(MonitorCards));
+            if (IsProfiles)
+                OnPropertyChanged(nameof(ProfileCards));
             UpdateHistoryCommands();
         }
     }
@@ -170,6 +179,7 @@ internal sealed class StudioViewModel : ObservableObject
     public bool IsEditor => page == StudioPage.Editor;
     public bool IsGallery => page == StudioPage.Gallery;
     public bool IsDisplays => page == StudioPage.Displays;
+    public bool IsProfiles => page == StudioPage.Profiles;
     public bool IsSettings => page == StudioPage.Settings;
     public string PageTitle => text[page + "Title"];
 
@@ -262,9 +272,9 @@ internal sealed class StudioViewModel : ObservableObject
         }
     }
 
-    public double RenderAspect => AspectFor(selectedMonitor);
+    public double RenderAspect => AspectFor(selectedMonitor, aspect);
 
-    private double AspectFor(StudioMonitor? monitor) => aspect switch
+    private static double AspectFor(StudioMonitor? monitor, PreviewAspect ratio) => ratio switch
     {
         PreviewAspect.Landscape => DesktopArt.DefaultAspect,
         PreviewAspect.Ultrawide => 21d / 9,
@@ -469,7 +479,10 @@ internal sealed class StudioViewModel : ObservableObject
         return history;
     }
 
-    private MonitorDraft PreviewFor(StudioMonitor monitor) => (sharedPreview ? sharedDraft : drafts.GetValueOrDefault(monitor.Id))
+    private MonitorDraft PreviewFor(StudioMonitor monitor) =>
+        sharedPreview && sharedDraft is { } shared ? shared : IndependentPreviewFor(monitor);
+
+    private MonitorDraft IndependentPreviewFor(StudioMonitor monitor) => drafts.GetValueOrDefault(monitor.Id)
         ?? new MonitorDraft(PreviewCatalog.Default, PreviewCatalog.Default.Design);
 
     private void CopyPreviewTo(StudioMonitor destination)
@@ -577,6 +590,8 @@ internal sealed class StudioViewModel : ObservableObject
 
         if (IsDisplays)
             OnPropertyChanged(nameof(MonitorCards));
+        if (IsProfiles)
+            OnPropertyChanged(nameof(ProfileCards));
     }
 
     private void LoadDraft(StudioPreset source, PreviewDesign value)
@@ -786,10 +801,10 @@ internal sealed class StudioViewModel : ObservableObject
             Language = language, Theme = theme, Use3D = use3D, Backdrop = backdrop, Aspect = aspect, Quality = quality, ReduceMotion = reduceMotion, Favorites = [.. favorites],
             SelectedMonitorId = selectedMonitorId,
             SharedPreview = sharedPreview,
-            SharedDraft = sharedDraft is null ? null : new SavedDraft(sharedDraft.Preset.Id, SavedDesign.From(sharedDraft.Design)),
-            Drafts = drafts.ToDictionary(item => item.Key,
-                item => new SavedDraft(item.Value.Preset.Id, SavedDesign.From(item.Value.Design)), StringComparer.Ordinal),
-            Presets = userPresets.Select(item => new SavedPreset(item.Id, item.Name, SavedDesign.From(item.Design))).ToArray()
+            SharedDraft = sharedDraft is null ? null : SaveDraft(sharedDraft),
+            Drafts = drafts.ToDictionary(item => item.Key, item => SaveDraft(item.Value), StringComparer.Ordinal),
+            Presets = userPresets.Select(item => new SavedPreset(item.Id, item.Name, SavedDesign.From(item.Design))).ToArray(),
+            WorkspaceProfiles = workspaceProfiles.ToArray()
         };
 
     private static void WriteEvent(string name, string? errorCode = null, string? cause = null) =>

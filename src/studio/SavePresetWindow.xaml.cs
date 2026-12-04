@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
 using System.Globalization;
 using System.Windows;
+using System.Windows.Automation;
 
 namespace WinTkaa.Studio;
 
 public partial class SavePresetWindow : Window
 {
     private string? existingName;
+    private string deletePromptKey = "DeletePresetPrompt";
 
     public string PresetName => NameBox.Text.Trim();
     public bool DeleteRequested { get; private set; }
@@ -22,6 +24,14 @@ public partial class SavePresetWindow : Window
         };
     }
 
+    internal void UseProfileLabels(StudioText text)
+    {
+        NameLabel.Text = text["ProfileName"];
+        AutomationProperties.SetName(NameBox, text["ProfileName"]);
+        DeletePresetButton.Content = text["DeleteProfile"];
+        deletePromptKey = "DeleteProfilePrompt";
+    }
+
     internal void EnableManagement(string name)
     {
         existingName = name;
@@ -34,7 +44,7 @@ public partial class SavePresetWindow : Window
         if (existingName is null || DataContext is not StudioViewModel viewModel)
             return;
 
-        string question = string.Format(CultureInfo.CurrentCulture, viewModel.Text["DeletePresetPrompt"], existingName);
+        string question = string.Format(CultureInfo.CurrentCulture, viewModel.Text[deletePromptKey], existingName);
         if (MessageBox.Show(this, question, Title, MessageBoxButton.YesNo, MessageBoxImage.Question,
                 MessageBoxResult.No) == MessageBoxResult.Yes)
         {

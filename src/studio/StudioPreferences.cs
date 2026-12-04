@@ -22,6 +22,7 @@ internal sealed record StudioPreferences
     public SavedDraft? SharedDraft { get; init; }
     public Dictionary<string, SavedDraft> Drafts { get; init; } = new(StringComparer.Ordinal);
     public SavedPreset[] Presets { get; init; } = [];
+    public WorkspaceProfile[] WorkspaceProfiles { get; init; } = [];
 
     private static string FilePath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),

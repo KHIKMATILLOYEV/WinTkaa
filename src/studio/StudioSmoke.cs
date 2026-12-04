@@ -114,7 +114,7 @@ internal static class StudioSmoke
                 viewModel.MonitorCards[1].Design == PreviewCatalog.Default.Design,
             "separate drafts retained after synchronized preview");
         viewModel.SelectDisplayCommand.Execute(viewModel.MonitorCards[0]);
-        await LayoutAsync(window);
+        await VerifyWorkspaceProfilesAsync(window, viewModel, captures);
 
         var compareButton = Descendants(window).OfType<ToggleButton>().Single(control =>
             control.IsVisible && Equals(control.Content, viewModel.Text["Compare"]));
@@ -252,6 +252,35 @@ internal static class StudioSmoke
         VerifyZonePixels();
         VerifyPresetFiles(viewModel);
         Trace.WriteLine("PASS Studio editor, display drafts, 2D and 3D, preset gallery, comparison and preferences");
+    }
+
+    private static async Task VerifyWorkspaceProfilesAsync(MainWindow window, StudioViewModel viewModel, string? captures)
+    {
+        Require(viewModel.HasNoProfiles, "empty profile gallery");
+        viewModel.AddProfile("Работа");
+        viewModel.SelectDisplayCommand.Execute(viewModel.MonitorCards[1]);
+        viewModel.Width = 79;
+        viewModel.AddProfile("Вечер");
+        viewModel.NavigateCommand.Execute(StudioPage.Profiles);
+        await LayoutAsync(window);
+        Require(viewModel.ProfileCards is [{ Name: "Работа" }, { Name: "Вечер" }] &&
+                Descendants(window).OfType<PreviewSurface>().Count(view => view.IsVisible) == 4,
+            "named profile cards include independent monitor previews");
+        await SaveAsync(window, captures, "Profiles.png");
+
+        var load = Descendants(window).OfType<Button>().Single(button => button.IsVisible &&
+            ReferenceEquals(button.Command, viewModel.OpenProfileCommand) &&
+            button.CommandParameter is WorkspaceProfileCard { Name: "Работа" });
+        await InvokeAsync(window, load);
+        Require(viewModel.IsDisplays && viewModel.MonitorCards[0].Design.Width == 73 &&
+                viewModel.MonitorCards[1].Design == PreviewCatalog.Default.Design,
+            "load restores each display design");
+        viewModel.SelectDisplayCommand.Execute(viewModel.MonitorCards[1]);
+        viewModel.UndoCommand.Execute(null);
+        Require(viewModel.EditableDesign.Width == 79, "profile load preserves target history");
+        viewModel.RedoCommand.Execute(null);
+        viewModel.SelectDisplayCommand.Execute(viewModel.MonitorCards[0]);
+        await LayoutAsync(window);
     }
 
     private static PreviewZone FindCenterZone(FrameworkElement preview, Func<Point, PreviewZone?> locate)
@@ -393,7 +422,9 @@ internal static class StudioSmoke
             var current = viewModel.SelectedMonitor!;
             Require(restored.SelectedMonitorId == current.Id && restored.Drafts.Count >= 2 &&
                     restored.Drafts[current.Id].Design.ToDesign() == sample &&
-                    restored.Presets is [{ Name: name }] && restored.Presets[0].Design.ToDesign() == sample,
+                    restored.Presets is [{ Name: name }] && restored.Presets[0].Design.ToDesign() == sample &&
+                    restored.WorkspaceProfiles is [{ Name: "Работа" }, { Name: "Вечер" }] &&
+                    restored.WorkspaceProfiles[1].Displays[1].Draft.Design.Width == 79,
                 "persistent previews and user presets");
 
             File.WriteAllText(path, "{\"schemaVersion\":2}");

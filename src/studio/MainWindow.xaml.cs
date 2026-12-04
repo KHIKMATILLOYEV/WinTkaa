@@ -9,6 +9,7 @@ namespace WinTkaa.Studio;
 public partial class MainWindow : Window
 {
     public static RoutedCommand ManagePresetCommand { get; } = new();
+    public static RoutedCommand ManageProfileCommand { get; } = new();
 
     private static readonly DependencyPropertyKey CompactNavigationPropertyKey =
         DependencyProperty.RegisterReadOnly(nameof(CompactNavigation), typeof(bool), typeof(MainWindow),
@@ -81,6 +82,34 @@ public partial class MainWindow : Window
             viewModel.DeletePreset(card.Preset.Id);
         else
             viewModel.RenamePreset(card.Preset.Id, dialog.PresetName);
+    }
+
+    private void SaveProfile(object sender, RoutedEventArgs args)
+    {
+        if (DataContext is not StudioViewModel viewModel)
+            return;
+
+        var dialog = new SavePresetWindow { Owner = this, DataContext = viewModel, Title = viewModel.Text["SaveProfile"] };
+        dialog.UseProfileLabels(viewModel.Text);
+        if (dialog.ShowDialog() == true)
+            viewModel.AddProfile(dialog.PresetName);
+    }
+
+    private void ManageProfile(object sender, ExecutedRoutedEventArgs args)
+    {
+        if (DataContext is not StudioViewModel viewModel || args.Parameter is not WorkspaceProfileCard card)
+            return;
+
+        var dialog = new SavePresetWindow { Owner = this, DataContext = viewModel, Title = viewModel.Text["ManageProfile"] };
+        dialog.UseProfileLabels(viewModel.Text);
+        dialog.EnableManagement(card.Name);
+        if (dialog.ShowDialog() != true)
+            return;
+
+        if (dialog.DeleteRequested)
+            viewModel.DeleteProfile(card.Profile.Id);
+        else
+            viewModel.RenameProfile(card.Profile.Id, dialog.PresetName);
     }
 
     private void ImportPreset(object sender, RoutedEventArgs args)

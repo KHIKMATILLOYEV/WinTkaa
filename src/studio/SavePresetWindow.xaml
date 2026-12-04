@@ -5,7 +5,7 @@
         ResizeMode="NoResize" WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
         Background="{DynamicResource CanvasBrush}" FontFamily="Segoe UI" FontSize="13">
     <StackPanel Margin="21">
-        <TextBlock Text="{Binding Text[PresetName]}" Style="{StaticResource SectionLabel}" Margin="0,0,0,6" />
+        <TextBlock x:Name="NameLabel" Text="{Binding Text[PresetName]}" Style="{StaticResource SectionLabel}" Margin="0,0,0,6" />
         <TextBox x:Name="NameBox" AutomationProperties.Name="{Binding Text[PresetName]}" />
         <TextBlock x:Name="ValidationMessage" Text="{Binding Text[InvalidPresetName]}"
                    Foreground="{DynamicResource AccentBrush}" TextWrapping="Wrap"

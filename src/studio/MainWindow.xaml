@@ -14,12 +14,14 @@
     </shell:WindowChrome.WindowChrome>
     <Window.CommandBindings>
         <CommandBinding Command="{x:Static local:MainWindow.ManagePresetCommand}" Executed="ManagePreset" />
+        <CommandBinding Command="{x:Static local:MainWindow.ManageProfileCommand}" Executed="ManageProfile" />
     </Window.CommandBindings>
     <Window.InputBindings>
         <KeyBinding Modifiers="Control" Key="D1" Command="{Binding NavigateCommand}" CommandParameter="{x:Static local:StudioPage.Editor}" />
         <KeyBinding Modifiers="Control" Key="D2" Command="{Binding NavigateCommand}" CommandParameter="{x:Static local:StudioPage.Gallery}" />
         <KeyBinding Modifiers="Control" Key="D3" Command="{Binding NavigateCommand}" CommandParameter="{x:Static local:StudioPage.Displays}" />
-        <KeyBinding Modifiers="Control" Key="D4" Command="{Binding NavigateCommand}" CommandParameter="{x:Static local:StudioPage.Settings}" />
+        <KeyBinding Modifiers="Control" Key="D4" Command="{Binding NavigateCommand}" CommandParameter="{x:Static local:StudioPage.Profiles}" />
+        <KeyBinding Modifiers="Control" Key="D5" Command="{Binding NavigateCommand}" CommandParameter="{x:Static local:StudioPage.Settings}" />
         <KeyBinding Modifiers="Control" Key="Z" Command="{Binding UndoCommand}" />
         <KeyBinding Modifiers="Control" Key="Y" Command="{Binding RedoCommand}" />
     </Window.InputBindings>
@@ -29,6 +31,7 @@
                 <ResourceDictionary Source="Styles/EditorPage.xaml" />
                 <ResourceDictionary Source="Styles/GalleryPage.xaml" />
                 <ResourceDictionary Source="Styles/DisplayPage.xaml" />
+                <ResourceDictionary Source="Styles/ProfilesPage.xaml" />
                 <ResourceDictionary Source="Styles/SettingsPage.xaml" />
             </ResourceDictionary.MergedDictionaries>
             <Style x:Key="NavigationLabel" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
@@ -189,6 +192,24 @@
                             <TextBlock Text="{Binding Text[Displays]}" Style="{StaticResource NavigationLabel}" />
                         </StackPanel>
                     </Button>
+                    <Button DockPanel.Dock="Top" Command="{Binding NavigateCommand}" CommandParameter="{x:Static local:StudioPage.Profiles}"
+                            AutomationProperties.Name="{Binding Text[Profiles]}" ToolTip="{Binding Text[Profiles]}">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource NavButton}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsProfiles}" Value="True">
+                                        <Setter Property="Background" Value="{DynamicResource AccentSurfaceBrush}" />
+                                        <Setter Property="BorderBrush" Value="{DynamicResource OutlineBrush}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                        <StackPanel Orientation="Horizontal">
+                            <Path Data="M 1,4 L 6,4 L 8,6 L 15,6 L 15,14 L 1,14 Z M 4,1 L 12,1 L 12,4"
+                                  Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.25" Margin="0,0,10,0" VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding Text[Profiles]}" Style="{StaticResource NavigationLabel}" />
+                        </StackPanel>
+                    </Button>
                     <Button DockPanel.Dock="Top" Command="{Binding NavigateCommand}" CommandParameter="{x:Static local:StudioPage.Settings}"
                             AutomationProperties.Name="{Binding Text[Settings]}" ToolTip="{Binding Text[Settings]}">
                         <Button.Style>
@@ -232,6 +253,9 @@
                                       Visibility="{Binding IsDisplays, Converter={StaticResource Visible}}" />
                         <Button Content="{Binding Text[Retry]}" Command="{Binding RefreshCommand}"
                                 Visibility="{Binding IsDisplays, Converter={StaticResource Visible}}" />
+                        <Button Content="{Binding Text[SaveProfile]}" Click="SaveProfile"
+                                Background="{DynamicResource AccentSurfaceBrush}" BorderBrush="{DynamicResource AccentBrush}"
+                                Visibility="{Binding IsProfiles, Converter={StaticResource Visible}}" />
                         <Button Content="{Binding Text[ImportPreset]}" Click="ImportPreset"
                                 Visibility="{Binding IsGallery, Converter={StaticResource Visible}}" />
                         <Button Click="SaveSnapshot" Margin="0,0,7,0" Width="36" Padding="0"
@@ -258,6 +282,9 @@
                 <ContentControl Grid.Row="1" Content="{Binding}" ContentTemplate="{StaticResource DisplayPage}"
                                 HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
                                 Visibility="{Binding IsDisplays, Converter={StaticResource Visible}}" />
+                <ContentControl Grid.Row="1" Content="{Binding}" ContentTemplate="{StaticResource ProfilesPage}"
+                                HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
+                                Visibility="{Binding IsProfiles, Converter={StaticResource Visible}}" />
                 <ContentControl Grid.Row="1" Content="{Binding}" ContentTemplate="{StaticResource SettingsPage}"
                                 HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
                                 Visibility="{Binding IsSettings, Converter={StaticResource Visible}}" />

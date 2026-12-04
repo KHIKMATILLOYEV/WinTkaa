@@ -1,0 +1,63 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:local="clr-namespace:WinTkaa.Studio">
+    <DataTemplate x:Key="ProfilesPage">
+        <Grid>
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <ItemsControl ItemsSource="{Binding ProfileCards}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Style="{StaticResource Panel}" Width="345" Margin="0,0,12,12" Padding="13"
+                                    VerticalAlignment="Top">
+                                <StackPanel>
+                                    <DockPanel Margin="0,0,0,7">
+                                        <Button DockPanel.Dock="Right" Content="…" Width="32" MinHeight="33" Padding="0" FontSize="17"
+                                                Command="{x:Static local:MainWindow.ManageProfileCommand}" CommandParameter="{Binding}"
+                                                AutomationProperties.Name="{Binding DataContext.Text[ManageProfile], RelativeSource={RelativeSource AncestorType=Window}}"
+                                                ToolTip="{Binding DataContext.Text[ManageProfile], RelativeSource={RelativeSource AncestorType=Window}}" />
+                                        <StackPanel Margin="0,0,7,0">
+                                            <TextBlock Text="{Binding Name}" FontSize="18" FontWeight="SemiBold"
+                                                       TextTrimming="CharacterEllipsis" AutomationProperties.HeadingLevel="Level2" />
+                                            <TextBlock Text="{Binding Description}" Style="{StaticResource MutedText}" Margin="0,4,0,0" />
+                                        </StackPanel>
+                                    </DockPanel>
+
+                                    <ItemsControl ItemsSource="{Binding Displays}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Width="151" Margin="0,0,6,6" Padding="5" CornerRadius="8"
+                                                        Background="{DynamicResource StageBrush}">
+                                                    <StackPanel>
+                                                        <local:PreviewSurface Margin="0,0,0,5" Height="80" Design="{Binding Design}"
+                                                                              AspectRatio="{Binding AspectRatio}"
+                                                                              Backdrop="{Binding Backdrop}" />
+                                                        <TextBlock Text="{Binding Monitor.Name}" TextTrimming="CharacterEllipsis" FontSize="12" />
+                                                        <TextBlock Text="{Binding Monitor.Resolution}" Style="{StaticResource MutedText}" FontSize="11" />
+                                                    </StackPanel>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+
+                                    <Button Content="{Binding DataContext.Text[OpenProfile], RelativeSource={RelativeSource AncestorType=Window}}"
+                                            Command="{Binding DataContext.OpenProfileCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                            CommandParameter="{Binding}" HorizontalAlignment="Left" Margin="0,7,0,0" />
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+            <Border Style="{StaticResource Panel}" Padding="17,13" MaxWidth="500" HorizontalAlignment="Left"
+                    VerticalAlignment="Top" Visibility="{Binding HasNoProfiles, Converter={StaticResource Visible}}">
+                <TextBlock Text="{Binding Text[ProfilesEmpty]}" Style="{StaticResource MutedText}" TextWrapping="Wrap" />
+            </Border>
+        </Grid>
+    </DataTemplate>
+</ResourceDictionary>
