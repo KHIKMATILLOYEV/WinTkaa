@@ -13,6 +13,13 @@ target_link_libraries(wintkaa_protocol_tests PRIVATE wintkaa_contracts GTest::gt
 add_test(NAME core.protocol COMMAND wintkaa_protocol_tests)
 set_tests_properties(core.protocol PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}/shared/protocol" TIMEOUT 15)
 
+add_executable(wintkaa_xaml_export_tests XamlDiagnosticExportsTests.cpp ../../src/core/shell/XamlDiagnosticExports.cpp)
+target_compile_features(wintkaa_xaml_export_tests PRIVATE cxx_std_23)
+target_include_directories(wintkaa_xaml_export_tests PRIVATE ../../src/core)
+target_link_libraries(wintkaa_xaml_export_tests PRIVATE GTest::gtest_main)
+add_test(NAME core.xaml_diagnostic_exports COMMAND wintkaa_xaml_export_tests)
+set_tests_properties(core.xaml_diagnostic_exports PROPERTIES TIMEOUT 10)
+
 if(WIN32)
   add_executable(wintkaa_shell_tests ShellDiscoveryTests.cpp)
   target_compile_features(wintkaa_shell_tests PRIVATE cxx_std_23)

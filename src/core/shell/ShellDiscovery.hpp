@@ -18,8 +18,16 @@ struct ExplorerGeneration
     bool operator==(const ExplorerGeneration&) const = default;
 };
 
+struct TaskbarXamlHosts
+{
+    unsigned int content_bridge = 0;
+    unsigned int child_site_bridge = 0;
+    bool partial = false;
+};
+
 std::optional<ExplorerGeneration> current_explorer_generation();
 std::string_view taskbar_role(HWND window);
+TaskbarXamlHosts count_taskbar_xaml_hosts(HWND panel, DWORD expected_owner);
 nlohmann::json discover_taskbars();
 int run_shell_discovery(bool watch);
 }
