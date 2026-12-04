@@ -17,12 +17,14 @@ public partial class App : Application
     {
         base.OnStartup(args);
         bool smoke = args.Args is ["--smoke-test"];
-        if (smoke)
+        bool desktopSmoke = args.Args is ["--desktop-smoke-test"];
+        bool simulation = smoke || args.Args is ["--simulation"];
+        if (smoke || desktopSmoke)
             Trace.Listeners.Add(new ConsoleTraceListener(useErrorStream: true));
 
-        transport = new CoreProcessTransport();
+        transport = new CoreProcessTransport(simulation);
         var client = new CoreClient(transport, TimeSpan.FromSeconds(8));
-        var viewModel = new StudioViewModel(client, lifetime.Token, savePreferences: !smoke);
+        var viewModel = new StudioViewModel(client, lifetime.Token, simulation, savePreferences: !smoke && !desktopSmoke);
         activeViewModel = viewModel;
         StudioPalette.Apply(viewModel.Theme);
         viewModel.PropertyChanged += (_, change) =>
@@ -32,6 +34,29 @@ public partial class App : Application
         };
         var window = new MainWindow { DataContext = viewModel };
         MainWindow = window;
+
+        if (desktopSmoke)
+        {
+            try
+            {
+                await viewModel.RefreshAsync();
+                if (!viewModel.Connected || !viewModel.IsLiveDesktop ||
+                    !viewModel.Monitors.All(monitor => monitor.Id == "local" ||
+                        monitor.Id.StartsWith("win-display:", StringComparison.Ordinal) ||
+                        monitor.Id.StartsWith("win-source:", StringComparison.Ordinal)) ||
+                    (SystemParameters.PrimaryScreenWidth > 0 && viewModel.Monitors is [{ Id: "local" }]))
+                    throw new InvalidOperationException("Studio did not read the Windows desktop over IPC.");
+                Trace.WriteLine("WINTKAA_DESKTOP_QA " + viewModel.DesktopQaSummary());
+                Trace.WriteLine("PASS Studio Windows desktop IPC snapshot");
+                Shutdown(0);
+            }
+            catch (Exception exception)
+            {
+                Trace.WriteLine(exception);
+                Shutdown(1);
+            }
+            return;
+        }
 
         if (smoke)
         {

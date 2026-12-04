@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "ipc/Protocol.hpp"
 #include "runtime/TaskbarAdapter.hpp"
+#include <algorithm>
 #include <fstream>
 #include <gtest/gtest.h>
 #include <nlohmann/json.hpp>
@@ -70,6 +71,48 @@ TEST_F(ProtocolTests, LifecycleLogsStructuredEventsWithoutPayload)
         EXPECT_EQ(record.at("component"), "core");
         EXPECT_EQ(line.find("private"), std::string::npos);
     }
+}
+
+class DesktopAdapterFixture final : public wintkaa::ITaskbarAdapter
+{
+public:
+    wintkaa::DesktopSnapshot desktop_snapshot() const override
+    {
+        return {
+            {{"win-display:fixture", "DISPLAY6", true, 1600, 900}},
+            {{"win-display:fixture", "primary", 120}},
+            false
+        };
+    }
+};
+
+TEST(DesktopProtocol, AdvertisesReadOnlyCapabilitiesAndPairsTaskbarsWithMonitors)
+{
+    const DesktopAdapterFixture adapter;
+    std::ostringstream trace;
+    wintkaa::Protocol protocol(adapter, trace, wintkaa::CoreMode::desktop);
+    protocol.client_connected();
+    const auto dispatch = [&](const char* operation) {
+        const auto request = Json{{"protocolVersion", 1}, {"requestId", "00000000000000000000000000000001"},
+            {"operation", operation}, {"payload", Json::object()}};
+        return Json::parse(protocol.dispatch(request.dump()));
+    };
+    EXPECT_EQ(dispatch("GetStatus")["result"]["mode"], "desktop");
+    const auto desktop = dispatch("GetDesktopSnapshot")["result"];
+    EXPECT_EQ(desktop["taskbars"][0]["monitorId"], desktop["monitors"][0]["id"]);
+    EXPECT_EQ(desktop["taskbars"][0]["dpi"], 120);
+    EXPECT_EQ(desktop["autoHide"], false);
+    const auto capabilities = dispatch("GetCapabilities")["result"]["capabilities"];
+    const auto availability = [&](std::string_view operation) {
+        const auto entry = std::ranges::find_if(capabilities, [&](const Json& item) {
+            const auto& name = item.at("operation").get_ref<const std::string&>();
+            return std::string_view(name) == operation;
+        });
+        return entry == capabilities.end() ? Json(nullptr) : (*entry)["availability"];
+    };
+    EXPECT_EQ(availability("GetDesktopSnapshot"), "readOnly");
+    EXPECT_EQ(availability("ApplyTrial"), "unavailable");
+    EXPECT_EQ(dispatch("ApplyTrial")["errorCode"], "UnsupportedOperation");
 }
 
 TEST(Framing, EncodesUnsignedLittleEndianBoundary)

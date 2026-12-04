@@ -14,7 +14,7 @@ namespace
 {
 using Json = nlohmann::json;
 
-enum class Handler { status, capabilities, monitors, reserved };
+enum class Handler { status, capabilities, monitors, desktop, reserved };
 struct Operation
 {
     std::string_view name;
@@ -25,6 +25,7 @@ constexpr std::array operations{
     Operation{"GetStatus", Handler::status},
     Operation{"GetCapabilities", Handler::capabilities},
     Operation{"ListMonitors", Handler::monitors},
+    Operation{"GetDesktopSnapshot", Handler::desktop},
     Operation{"GetSettings", Handler::reserved},
     Operation{"PreviewPlan", Handler::reserved},
     Operation{"ApplyTrial", Handler::reserved},
@@ -56,23 +57,37 @@ Json parse_request(std::string_view input)
     return Json::parse(input, check, false);
 }
 
-Json capability_registry()
+Json capability_registry(CoreMode mode)
 {
     auto items = Json::array();
     for (const auto& operation : operations)
-        items.push_back({{"operation", operation.name},
-            {"availability", operation.handler == Handler::reserved ? "unavailable" : "mock"}});
+    {
+        if (operation.handler == Handler::desktop && mode == CoreMode::mock)
+            continue;
+        items.push_back({{"operation", operation.name}, {"availability", operation.handler == Handler::reserved
+            ? "unavailable" : mode == CoreMode::desktop ? "readOnly" : "mock"}});
+    }
     return {{"capabilities", std::move(items)}};
 }
 
-Json monitor_snapshot(const ITaskbarAdapter& adapter)
+Json monitor_list(const std::vector<MonitorSnapshot>& monitors)
 {
     auto items = Json::array();
-    for (const auto& display : adapter.list_monitors())
+    for (const auto& display : monitors)
         items.push_back({{"id", display.id}, {"label", display.label}, {"primary", display.primary},
             {"width", display.width}, {"height", display.height}});
-    return {{"monitors", std::move(items)}};
+    return items;
 }
+
+Json desktop_snapshot(const DesktopSnapshot& snapshot)
+{
+    auto taskbars = Json::array();
+    for (const auto& taskbar : snapshot.taskbars)
+        taskbars.push_back({{"monitorId", taskbar.monitor_id}, {"role", taskbar.role}, {"dpi", taskbar.dpi}});
+    return {{"monitors", monitor_list(snapshot.monitors)}, {"taskbars", std::move(taskbars)},
+        {"autoHide", snapshot.auto_hide.has_value() ? Json(*snapshot.auto_hide) : Json(nullptr)}};
+}
+
 }
 
 bool is_valid_id(std::string_view value)
@@ -82,7 +97,8 @@ bool is_valid_id(std::string_view value)
     });
 }
 
-Protocol::Protocol(const ITaskbarAdapter& adapter, std::ostream& log) : adapter_(adapter), log_(log)
+Protocol::Protocol(const ITaskbarAdapter& adapter, std::ostream& log, CoreMode mode)
+    : adapter_(adapter), log_(log), mode_(mode)
 {
     event("runtime_starting");
 }
@@ -99,15 +115,20 @@ void Protocol::stop()
     event("runtime_stopped");
 }
 
+std::string_view Protocol::mode_name() const
+{
+    return mode_ == CoreMode::desktop ? "desktop" : "mock";
+}
+
 void Protocol::event(std::string_view name)
 {
-    log_ << Json{{"level", "info"}, {"component", "core"}, {"mode", "mock"},
+    log_ << Json{{"level", "info"}, {"component", "core"}, {"mode", mode_name()},
         {"event", name}, {"phase", phase_}}.dump() << '\n' << std::flush;
 }
 
 std::string Protocol::reject(const std::string* id, std::string_view code)
 {
-    log_ << Json{{"level", "warning"}, {"component", "core"}, {"mode", "mock"},
+    log_ << Json{{"level", "warning"}, {"component", "core"}, {"mode", mode_name()},
         {"event", "request_rejected"}, {"errorCode", code}}.dump() << '\n' << std::flush;
     return Json{{"protocolVersion", protocol_version}, {"requestId", id ? Json(*id) : Json(nullptr)},
         {"result", nullptr}, {"errorCode", code}}.dump();
@@ -142,7 +163,7 @@ std::string Protocol::dispatch(std::string_view message)
     const auto op = std::ranges::find(operations, name, &Operation::name);
     if (op == operations.end())
         return reject(&id, "UnknownOperation");
-    if (op->handler == Handler::reserved)
+    if (op->handler == Handler::reserved || (op->handler == Handler::desktop && mode_ == CoreMode::mock))
         return reject(&id, "UnsupportedOperation");
     if (!request["payload"].empty())
         return reject(&id, "InvalidPayload");
@@ -150,9 +171,10 @@ std::string Protocol::dispatch(std::string_view message)
     Json result;
     switch (op->handler)
     {
-    case Handler::status: result = {{"mode", "mock"}, {"phase", phase_}}; break;
-    case Handler::capabilities: result = capability_registry(); break;
-    case Handler::monitors: result = monitor_snapshot(adapter_); break;
+    case Handler::status: result = {{"mode", mode_name()}, {"phase", phase_}}; break;
+    case Handler::capabilities: result = capability_registry(mode_); break;
+    case Handler::monitors: result = {{"monitors", monitor_list(adapter_.desktop_snapshot().monitors)}}; break;
+    case Handler::desktop: result = desktop_snapshot(adapter_.desktop_snapshot()); break;
     case Handler::reserved: return reject(&id, "UnsupportedOperation");
     }
     return Json{{"protocolVersion", protocol_version}, {"requestId", id},

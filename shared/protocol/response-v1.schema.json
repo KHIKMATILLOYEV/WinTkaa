@@ -30,7 +30,10 @@
               ],
               "properties": {
                 "mode": {
-                  "const": "mock"
+                  "enum": [
+                    "mock",
+                    "desktop"
+                  ]
                 },
                 "phase": {
                   "enum": [
@@ -63,6 +66,7 @@
                           "GetStatus",
                           "GetCapabilities",
                           "ListMonitors",
+                          "GetDesktopSnapshot",
                           "GetSettings",
                           "PreviewPlan",
                           "ApplyTrial",
@@ -79,6 +83,7 @@
                       "availability": {
                         "enum": [
                           "mock",
+                          "readOnly",
                           "unavailable"
                         ]
                       }
@@ -95,36 +100,51 @@
               ],
               "properties": {
                 "monitors": {
+                  "$ref": "#/$defs/monitors"
+                }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "monitors",
+                "taskbars",
+                "autoHide"
+              ],
+              "properties": {
+                "monitors": {
+                  "$ref": "#/$defs/monitors"
+                },
+                "autoHide": {
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
+                },
+                "taskbars": {
                   "type": "array",
                   "items": {
                     "type": "object",
                     "additionalProperties": false,
                     "required": [
-                      "id",
-                      "label",
-                      "primary",
-                      "width",
-                      "height"
+                      "monitorId",
+                      "role",
+                      "dpi"
                     ],
                     "properties": {
-                      "id": {
+                      "monitorId": {
                         "type": "string",
                         "minLength": 1,
                         "maxLength": 128
                       },
-                      "label": {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 128
+                      "role": {
+                        "enum": [
+                          "primary",
+                          "secondary"
+                        ]
                       },
-                      "primary": {
-                        "type": "boolean"
-                      },
-                      "width": {
-                        "type": "integer",
-                        "minimum": 1
-                      },
-                      "height": {
+                      "dpi": {
                         "type": "integer",
                         "minimum": 1
                       }
@@ -179,5 +199,44 @@
         }
       }
     }
-  ]
+  ],
+  "$defs": {
+    "monitors": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "label",
+          "primary",
+          "width",
+          "height"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "primary": {
+            "type": "boolean"
+          },
+          "width": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "height": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      }
+    }
+  }
 }

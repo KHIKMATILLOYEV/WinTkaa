@@ -20,7 +20,7 @@ internal sealed record StudioMonitor(string Id, string Name, int Width = 0, int 
     public string Label => Resolution.Length > 0 ? $"{Name}  ·  {Resolution}" : Name;
 }
 
-internal sealed record MonitorCard(StudioMonitor Monitor, string PresetName, PreviewDesign Design, bool IsActive, bool CanCopy, double AspectRatio);
+internal sealed record MonitorCard(StudioMonitor Monitor, string PresetName, PreviewDesign Design, bool IsActive, bool CanCopy, double AspectRatio, string TaskbarDescription);
 internal sealed record StudioChoice<T>(T Value, string Label);
 internal sealed class PresetCard(StudioPreset preset, string category, bool favorite, bool current)
     : ObservableObject

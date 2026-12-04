@@ -20,26 +20,28 @@ try {
     if (-not (Test-Path -LiteralPath $studio -PathType Leaf)) {
         throw "Studio build is missing. Run tools/build.ps1 for $Configuration first."
     }
-    $start = [Diagnostics.ProcessStartInfo]::new($studio, '--smoke-test')
-    $start.UseShellExecute = $false
-    $start.CreateNoWindow = $true
-    $start.RedirectStandardError = $true
-    $process = [Diagnostics.Process]::Start($start)
-    $diagnostics = $process.StandardError.ReadToEndAsync()
-    try {
-        if (-not $process.WaitForExit(45000)) {
-            if (-not $process.HasExited) {
-                $process.Kill()
-                [void]$process.WaitForExit(5000)
+    foreach ($check in @('--smoke-test', '--desktop-smoke-test')) {
+        $start = [Diagnostics.ProcessStartInfo]::new($studio, $check)
+        $start.UseShellExecute = $false
+        $start.CreateNoWindow = $true
+        $start.RedirectStandardError = $true
+        $process = [Diagnostics.Process]::Start($start)
+        $diagnostics = $process.StandardError.ReadToEndAsync()
+        try {
+            if (-not $process.WaitForExit(45000)) {
+                if (-not $process.HasExited) {
+                    $process.Kill()
+                    [void]$process.WaitForExit(5000)
+                }
+                throw "Studio $check timed out after 45 seconds."
             }
-            throw 'Studio smoke timed out after 45 seconds.'
+            $log = $diagnostics.GetAwaiter().GetResult()
+            if ($log) { Write-Host $log.TrimEnd() }
+            if ($process.ExitCode -ne 0) { throw "Studio $check failed (exit $($process.ExitCode))." }
+            Write-Host "PASS Studio $check"
         }
-        $log = $diagnostics.GetAwaiter().GetResult()
-        if ($log) { Write-Host $log.TrimEnd() }
-        if ($process.ExitCode -ne 0) { throw "Studio smoke failed (exit $($process.ExitCode))." }
-        Write-Host 'PASS Studio WPF startup, Core pipe exchange and visual editor'
+        finally { $process.Dispose() }
     }
-    finally { $process.Dispose() }
 
     & .\tests\qa\Test-CollectBaseline.ps1
     & .\tests\qa\Test-RepositoryGitIgnore.ps1

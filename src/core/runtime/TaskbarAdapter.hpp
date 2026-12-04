@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -15,16 +16,30 @@ struct MonitorSnapshot
     int height;
 };
 
+struct TaskbarSnapshot
+{
+    std::string monitor_id;
+    std::string role;
+    unsigned int dpi;
+};
+
+struct DesktopSnapshot
+{
+    std::vector<MonitorSnapshot> monitors;
+    std::vector<TaskbarSnapshot> taskbars;
+    std::optional<bool> auto_hide;
+};
+
 class ITaskbarAdapter
 {
 public:
     virtual ~ITaskbarAdapter() = default;
-    virtual std::vector<MonitorSnapshot> list_monitors() const = 0;
+    virtual DesktopSnapshot desktop_snapshot() const = 0;
 };
 
 class MockTaskbarAdapter final : public ITaskbarAdapter
 {
 public:
-    std::vector<MonitorSnapshot> list_monitors() const override;
+    DesktopSnapshot desktop_snapshot() const override;
 };
 }

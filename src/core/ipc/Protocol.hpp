@@ -27,12 +27,14 @@ constexpr std::uint32_t decode_frame_size(const FrameHeader& header)
         | (std::uint32_t{header[2]} << 16) | (std::uint32_t{header[3]} << 24);
 }
 
+enum class CoreMode { mock, desktop };
+
 bool is_valid_id(std::string_view value);
 
 class Protocol final
 {
 public:
-    Protocol(const ITaskbarAdapter& adapter, std::ostream& log);
+    Protocol(const ITaskbarAdapter& adapter, std::ostream& log, CoreMode mode = CoreMode::mock);
 
     void client_connected();
     void stop();
@@ -44,6 +46,8 @@ private:
 
     const ITaskbarAdapter& adapter_;
     std::ostream& log_;
+    const CoreMode mode_;
+    std::string_view mode_name() const;
     std::string_view phase_{"starting"};
 };
 }
