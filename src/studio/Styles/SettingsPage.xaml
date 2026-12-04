@@ -1,0 +1,60 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <DataTemplate x:Key="SettingsPage">
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <Border Style="{StaticResource Panel}" Padding="18" MaxWidth="670" HorizontalAlignment="Left" VerticalAlignment="Top">
+                <StackPanel>
+                    <Grid Margin="0,0,0,16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="205" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="{Binding Text[Theme]}" VerticalAlignment="Center" Width="214" Margin="0,0,15,0" TextWrapping="Wrap" />
+                        <ComboBox Grid.Column="1" ItemsSource="{Binding Themes}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                                  SelectedValue="{Binding Theme}" AutomationProperties.Name="{Binding Text[Theme]}" />
+                    </Grid>
+                    <Grid Margin="0,0,0,16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="205" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="{Binding Text[Language]}" VerticalAlignment="Center" Margin="0,0,15,0" TextWrapping="Wrap" />
+                        <ComboBox Grid.Column="1" ItemsSource="{Binding Languages}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                                  SelectedValue="{Binding Language}" AutomationProperties.Name="{Binding Text[Language]}" />
+                    </Grid>
+                    <Grid Margin="0,0,0,16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="205" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="{Binding Text[Mode]}" VerticalAlignment="Center" Margin="0,0,15,0" TextWrapping="Wrap" />
+                        <StackPanel Grid.Column="1" Orientation="Horizontal">
+                            <ToggleButton Content="2D" IsChecked="{Binding Use2D}" MinWidth="48" Margin="0,0,5,0" />
+                            <ToggleButton Content="3D" IsChecked="{Binding Use3D}" MinWidth="48" />
+                        </StackPanel>
+                    </Grid>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="205" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="{Binding Text[Aspect]}" VerticalAlignment="Center" Margin="0,0,15,0" TextWrapping="Wrap" />
+                        <ComboBox Grid.Column="1" ItemsSource="{Binding Aspects}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                                  SelectedValue="{Binding Aspect}" AutomationProperties.Name="{Binding Text[Aspect]}" />
+                    </Grid>
+                    <Grid Margin="0,16,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="205" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="{Binding Text[Quality]}" VerticalAlignment="Center" Margin="0,0,15,0" />
+                        <ComboBox Grid.Column="1" ItemsSource="{Binding Qualities}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                                  SelectedValue="{Binding Quality}" AutomationProperties.Name="{Binding Text[Quality]}" />
+                    </Grid>
+                    <ToggleButton IsChecked="{Binding ReduceMotion}" Content="{Binding Text[ReduceMotion]}"
+                                  Margin="0,16,0,0" HorizontalAlignment="Left" />
+                </StackPanel>
+            </Border>
+        </ScrollViewer>
+    </DataTemplate>
+</ResourceDictionary>

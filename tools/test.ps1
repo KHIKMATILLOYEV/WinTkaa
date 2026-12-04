@@ -37,7 +37,7 @@ try {
         $log = $diagnostics.GetAwaiter().GetResult()
         if ($log) { Write-Host $log.TrimEnd() }
         if ($process.ExitCode -ne 0) { throw "Studio smoke failed (exit $($process.ExitCode))." }
-        Write-Host 'PASS Studio WPF startup and Core pipe exchange'
+        Write-Host 'PASS Studio WPF startup, Core pipe exchange and visual editor'
     }
     finally { $process.Dispose() }
 

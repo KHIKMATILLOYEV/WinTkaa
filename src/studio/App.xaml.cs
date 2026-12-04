@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 using System.Diagnostics;
+using System.Windows.Interop;
+using System.Windows.Media;
 using System.Windows;
 using WinTkaa.Contracts;
 
@@ -9,6 +11,7 @@ public partial class App : Application
 {
     private readonly CancellationTokenSource lifetime = new();
     private CoreProcessTransport? transport;
+    private StudioViewModel? activeViewModel;
 
     protected override async void OnStartup(StartupEventArgs args)
     {
@@ -19,16 +22,32 @@ public partial class App : Application
 
         transport = new CoreProcessTransport();
         var client = new CoreClient(transport, TimeSpan.FromSeconds(8));
-        var viewModel = new StudioViewModel(client, lifetime.Token);
+        var viewModel = new StudioViewModel(client, lifetime.Token, savePreferences: !smoke);
+        activeViewModel = viewModel;
+        StudioPalette.Apply(viewModel.Theme);
+        viewModel.PropertyChanged += (_, change) =>
+        {
+            if (change.PropertyName == nameof(StudioViewModel.Theme))
+                StudioPalette.Apply(viewModel.Theme);
+        };
         var window = new MainWindow { DataContext = viewModel };
         MainWindow = window;
 
         if (smoke)
         {
-            await viewModel.RefreshAsync();
-            bool initialized = Environment.Is64BitProcess && window.IsInitialized &&
-                window.Content is FrameworkElement && window.Title == "WinTkaa Studio";
-            Shutdown(initialized && viewModel.Connected && viewModel.Monitors.Length == 2 ? 0 : 1);
+            try
+            {
+                string? captures = Environment.GetEnvironmentVariable("WINTKAA_STUDIO_CAPTURE_DIR");
+                if (!string.IsNullOrWhiteSpace(captures))
+                    RenderOptions.ProcessRenderMode = RenderMode.SoftwareOnly;
+                await StudioSmoke.RunAsync(window, viewModel, captures);
+                Shutdown(0);
+            }
+            catch (Exception exception)
+            {
+                Trace.WriteLine(exception);
+                Shutdown(1);
+            }
             return;
         }
 
@@ -39,6 +58,7 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs args)
     {
+        activeViewModel?.FlushPreferences();
         lifetime.Cancel();
         transport?.Dispose();
         lifetime.Dispose();
