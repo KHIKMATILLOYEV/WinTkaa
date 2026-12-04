@@ -48,17 +48,8 @@
                                     <Button DockPanel.Dock="Right" Margin="8,0,0,0"
                                             Content="{Binding DataContext.Text[CopyDisplay], RelativeSource={RelativeSource AncestorType=Window}}"
                                             Command="{Binding DataContext.CopyDisplayCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                            CommandParameter="{Binding}">
-                                        <Button.Style>
-                                            <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding IsActive}" Value="True">
-                                                        <Setter Property="Visibility" Value="Collapsed" />
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </Button.Style>
-                                    </Button>
+                                            CommandParameter="{Binding}"
+                                            Visibility="{Binding CanCopy, Converter={StaticResource Visible}}" />
                                 </DockPanel>
                             </Grid>
                         </Border>

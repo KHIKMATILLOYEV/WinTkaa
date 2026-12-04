@@ -17,6 +17,8 @@ internal sealed class StudioText(StudioLanguage language)
         ["DisplaysTitle"] = ("Дисплеи", "Displays", "Displeylar"),
         ["EditDisplay"] = ("Редактировать", "Edit display", "Tahrirlash"),
         ["CopyDisplay"] = ("Копировать из выбранного", "Copy from selected", "Tanlangandan nusxalash"),
+        ["SharedPreview"] = ("Синхронный предпросмотр", "Sync previews", "Sinxron ko‘rish"),
+        ["SharedPreviewHelp"] = ("Общий черновик для всех дисплеев. Отдельные черновики сохраняются.", "Use one shared draft for every display. Separate drafts are preserved.", "Barcha displeylar uchun bitta qoralama. Alohida qoralamalar saqlanadi."),
         ["ActiveDisplay"] = ("Выбран", "Selected", "Tanlangan"),
         ["Settings"] = ("Настройки", "Settings", "Sozlamalar"),
         ["EditorTitle"] = ("Редактор панели задач", "Taskbar editor", "Vazifalar paneli muharriri"),

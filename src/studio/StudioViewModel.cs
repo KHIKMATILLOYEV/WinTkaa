@@ -19,6 +19,7 @@ internal sealed class StudioViewModel : ObservableObject
     private bool preferencesPending;
     private readonly Dictionary<string, MonitorDraft> drafts = new(StringComparer.Ordinal);
     private readonly Dictionary<string, PreviewHistory> histories = new(StringComparer.Ordinal);
+    private readonly PreviewHistory sharedHistory = new();
     private readonly HashSet<string> favorites;
     private StudioPage page;
     private StudioText text;
@@ -28,6 +29,8 @@ internal sealed class StudioViewModel : ObservableObject
     private PreviewBackdrop backdrop;
     private bool compare;
     private bool showShape;
+    private bool sharedPreview;
+    private MonitorDraft? sharedDraft;
     private bool connecting;
     private double rotation = -12;
     private CoreMonitor[] coreMonitors = [];
@@ -56,6 +59,7 @@ internal sealed class StudioViewModel : ObservableObject
         backdrop = options.Backdrop;
         favorites = new HashSet<string>(options.Favorites ?? [], StringComparer.Ordinal);
         RestoreDesigns(options);
+        sharedPreview = options.SharedPreview && sharedDraft is not null;
         selectedMonitorId = options.SelectedMonitorId;
         text = new StudioText(language);
         Zones =
@@ -93,7 +97,7 @@ internal sealed class StudioViewModel : ObservableObject
         });
         CopyDisplayCommand = new RelayCommand<MonitorCard>(card =>
         {
-            if (card is not null && selectedMonitor is { } monitor && card.Monitor.Id != monitor.Id)
+            if (!sharedPreview && card is not null && selectedMonitor is { } monitor && card.Monitor.Id != monitor.Id)
                 CopyPreviewTo(card.Monitor);
         });
         ResetCommand = new RelayCommand(() => ApplyPreset(preset));
@@ -117,7 +121,8 @@ internal sealed class StudioViewModel : ObservableObject
     public MonitorCard[] MonitorCards => Monitors.Select(monitor =>
     {
         var draft = PreviewFor(monitor);
-        return new MonitorCard(monitor, draft.Preset.Name, draft.Design, monitor.Id == selectedMonitor?.Id);
+        bool selected = monitor.Id == selectedMonitor?.Id;
+        return new MonitorCard(monitor, draft.Preset.Name, draft.Design, selected, !selected && !sharedPreview);
     }).ToArray();
     public PresetCard[] Cards { get => cards; private set => SetProperty(ref cards, value); }
     public bool HasNoCards => cards.Length == 0;
@@ -247,6 +252,32 @@ internal sealed class StudioViewModel : ObservableObject
         set { if (SetProperty(ref favoritesOnly, value)) RefreshCards(); }
     }
 
+    public bool SharedPreview
+    {
+        get => sharedPreview;
+        set
+        {
+            if (value == sharedPreview)
+                return;
+            if (value)
+            {
+                sharedDraft = CurrentDraft;
+                sharedHistory.Clear();
+            }
+
+            sharedPreview = value;
+            if (selectedMonitor is { } selected)
+            {
+                var draft = PreviewFor(selected);
+                LoadDraft(draft.Preset, draft.Design);
+            }
+            OnPropertyChanged(nameof(SharedPreview));
+            OnPropertyChanged(nameof(MonitorCards));
+            UpdateHistoryCommands();
+            SavePreferences();
+        }
+    }
+
     public bool ShowShape
     {
         get => showShape;
@@ -281,8 +312,9 @@ internal sealed class StudioViewModel : ObservableObject
 
     public PreviewLayout Layout { get => design.Layout; set => EditDesign(design with { Layout = value }, nameof(Layout)); }
 
-    private PreviewHistory? CurrentHistory =>
-        selectedMonitor is not null ? histories.GetValueOrDefault(selectedMonitor.Id) : null;
+    private PreviewHistory? CurrentHistory => sharedPreview
+        ? sharedHistory
+        : selectedMonitor is not null ? histories.GetValueOrDefault(selectedMonitor.Id) : null;
 
     private MonitorDraft CurrentDraft => new(preset, design);
 
@@ -312,7 +344,8 @@ internal sealed class StudioViewModel : ObservableObject
         if (selectedMonitor is not { } monitor)
             return;
 
-        HistoryFor(monitor).Record(CurrentDraft, group);
+        var history = sharedPreview ? sharedHistory : HistoryFor(monitor);
+        history.Record(CurrentDraft, group);
         UpdateHistoryCommands();
     }
 
@@ -326,8 +359,8 @@ internal sealed class StudioViewModel : ObservableObject
         return history;
     }
 
-    private MonitorDraft PreviewFor(StudioMonitor monitor) =>
-        drafts.GetValueOrDefault(monitor.Id) ?? new MonitorDraft(PreviewCatalog.Default, PreviewCatalog.Default.Design);
+    private MonitorDraft PreviewFor(StudioMonitor monitor) => (sharedPreview ? sharedDraft : drafts.GetValueOrDefault(monitor.Id))
+        ?? new MonitorDraft(PreviewCatalog.Default, PreviewCatalog.Default.Design);
 
     private void CopyPreviewTo(StudioMonitor destination)
     {
@@ -451,7 +484,16 @@ internal sealed class StudioViewModel : ObservableObject
         Compare = false;
         var previous = design;
         design = value;
-        if (selectedMonitor is not null)
+        if (sharedPreview)
+        {
+            var current = new MonitorDraft(preset, design);
+            if (sharedDraft != current)
+            {
+                sharedDraft = current;
+                SavePreferences();
+            }
+        }
+        else if (selectedMonitor is not null)
         {
             var draft = new MonitorDraft(preset, design);
             if (!drafts.TryGetValue(selectedMonitor.Id, out var stored) || stored != draft)
@@ -558,6 +600,9 @@ internal sealed class StudioViewModel : ObservableObject
                 drafts[monitorId] = draft with { Preset = replacement };
         }
 
+        if (sharedDraft?.Preset.Id == id)
+            sharedDraft = sharedDraft with { Preset = replacement };
+
         if (preset.Id == id)
         {
             preset = replacement;
@@ -578,11 +623,16 @@ internal sealed class StudioViewModel : ObservableObject
         var presets = AllPresets.ToDictionary(item => item.Id, StringComparer.Ordinal);
         foreach (var (id, saved) in options.Drafts ?? [])
         {
-            if (id is { Length: > 0 and <= 128 } && saved is { PresetId: not null, Design.IsValid: true })
-                drafts[id] = new MonitorDraft(presets.GetValueOrDefault(saved.PresetId) ?? PreviewCatalog.Default,
-                    saved.Design.ToDesign());
+            if (id is { Length: > 0 and <= 128 } && RestoreDraft(saved, presets) is { } restored)
+                drafts[id] = restored;
         }
+        sharedDraft = RestoreDraft(options.SharedDraft, presets);
     }
+
+    private static MonitorDraft? RestoreDraft(SavedDraft? saved, Dictionary<string, StudioPreset> presets) =>
+        saved is { PresetId: not null, Design.IsValid: true }
+            ? new MonitorDraft(presets.GetValueOrDefault(saved.PresetId) ?? PreviewCatalog.Default, saved.Design.ToDesign())
+            : null;
 
     private void SavePreferences()
     {
@@ -607,6 +657,8 @@ internal sealed class StudioViewModel : ObservableObject
         {
             Language = language, Theme = theme, Use3D = use3D, Backdrop = backdrop, Favorites = [.. favorites],
             SelectedMonitorId = selectedMonitorId,
+            SharedPreview = sharedPreview,
+            SharedDraft = sharedDraft is null ? null : new SavedDraft(sharedDraft.Preset.Id, SavedDesign.From(sharedDraft.Design)),
             Drafts = drafts.ToDictionary(item => item.Key,
                 item => new SavedDraft(item.Value.Preset.Id, SavedDesign.From(item.Value.Design)), StringComparer.Ordinal),
             Presets = userPresets.Select(item => new SavedPreset(item.Id, item.Name, SavedDesign.From(item.Design))).ToArray()

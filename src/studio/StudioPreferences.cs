@@ -15,6 +15,8 @@ internal sealed record StudioPreferences
     public PreviewBackdrop Backdrop { get; init; }
     public string[] Favorites { get; init; } = [];
     public string? SelectedMonitorId { get; init; }
+    public bool SharedPreview { get; init; }
+    public SavedDraft? SharedDraft { get; init; }
     public Dictionary<string, SavedDraft> Drafts { get; init; } = new(StringComparer.Ordinal);
     public SavedPreset[] Presets { get; init; } = [];
 

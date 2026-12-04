@@ -18,6 +18,13 @@ internal sealed class PreviewHistory
     public bool CanUndo => undo.Count > 0;
     public bool CanRedo => redo.Count > 0;
 
+    public void Clear()
+    {
+        undo.Clear();
+        redo.Clear();
+        editGroup = null;
+    }
+
     public void Record(MonitorDraft state, string? group)
     {
         if (group is null || group != editGroup || Stopwatch.GetElapsedTime(lastEdit) > EditGrouping)

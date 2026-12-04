@@ -85,6 +85,31 @@ internal static class StudioSmoke
         Require(surface.Design == PreviewCatalog.Default.Design, "undo copied preview on destination");
         viewModel.SelectedMonitor = firstMonitor;
         Require(surface.Design == cards[0].Design, "copy leaves source preview intact");
+
+        viewModel.NavigateCommand.Execute(StudioPage.Displays);
+        await LayoutAsync(window);
+        var syncToggle = Descendants(window).OfType<ToggleButton>().Single(control =>
+            control.IsVisible && Equals(control.Content, viewModel.Text["SharedPreview"]));
+        var syncPeer = new ToggleButtonAutomationPeer(syncToggle);
+        var sync = (IToggleProvider)syncPeer.GetPattern(PatternInterface.Toggle);
+        sync.Toggle();
+        Require(viewModel.SharedPreview && viewModel.MonitorCards.All(card => card.Design.Width == 73 && !card.CanCopy),
+            "synchronized previews use one draft");
+        viewModel.SelectDisplayCommand.Execute(viewModel.MonitorCards[1]);
+        viewModel.Width = 81;
+        Require(surface.Design is { Width: 81 } && viewModel.MonitorCards.All(card => card.Design.Width == 81),
+            "shared edit follows both displays");
+        viewModel.UndoCommand.Execute(null);
+        Require(surface.Design is { Width: 73 }, "undo shared edit");
+        viewModel.NavigateCommand.Execute(StudioPage.Displays);
+        await SaveAsync(window, captures, "Displays-Synchronized.png");
+        sync.Toggle();
+        Require(!viewModel.SharedPreview && viewModel.MonitorCards[0].Design == cards[0].Design &&
+                viewModel.MonitorCards[1].Design == PreviewCatalog.Default.Design,
+            "separate drafts retained after synchronized preview");
+        viewModel.SelectDisplayCommand.Execute(viewModel.MonitorCards[0]);
+        await LayoutAsync(window);
+
         var compareButton = Descendants(window).OfType<ToggleButton>().Single(control =>
             control.IsVisible && Equals(control.Content, viewModel.Text["Compare"]));
         var comparePeer = new ToggleButtonAutomationPeer(compareButton);
