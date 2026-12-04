@@ -22,4 +22,9 @@ if(WIN32)
 
   add_test(NAME core.shell_diagnostics COMMAND WinTkaa.Core --discover-taskbars)
   set_tests_properties(core.shell_diagnostics PROPERTIES TIMEOUT 15)
+
+  add_test(NAME core.taskbar_inspection COMMAND "${CMAKE_COMMAND}"
+    "-DCORE=$<TARGET_FILE:WinTkaa.Core>"
+    -P "${CMAKE_CURRENT_SOURCE_DIR}/TaskbarInspectionSmoke.cmake")
+  set_tests_properties(core.taskbar_inspection PROPERTIES TIMEOUT 15)
 endif()
